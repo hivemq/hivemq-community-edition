@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - master
+  workflow_dispatch:
 
 concurrency:
   group: snyk-push-${{ github.ref }}
@@ -11,6 +12,8 @@ concurrency:
 
 jobs:
   run-snyk-monitor:
+    # workflow_dispatch accepts any ref, monitor only the branches the push trigger covers
+    if: startsWith(github.ref, 'refs/heads/master')
     runs-on: ubuntu-latest
     environment: snyk-monitor-development
     permissions:
