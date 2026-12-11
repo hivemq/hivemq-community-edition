@@ -90,7 +90,13 @@ public class Mqtt3SubscribeDecoder extends AbstractMqttDecoder<SUBSCRIBE> {
             buf.clear();
             return null;
         }
+        int decodedFilters = 0;
         while (buf.isReadable()) {
+            if (topicFilterLimitExceeded(clientConnectionContext, decodedFilters, MessageType.SUBSCRIBE)) {
+                buf.clear();
+                return null;
+            }
+            decodedFilters++;
             final String topic = Strings.getPrefixedString(buf);
             if (isInvalidTopic(clientConnectionContext, topic)) {
                 disconnector.disconnect(clientConnectionContext.getChannel(),
