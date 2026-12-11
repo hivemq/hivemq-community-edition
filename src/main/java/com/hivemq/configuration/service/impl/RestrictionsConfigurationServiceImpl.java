@@ -35,6 +35,8 @@ public class RestrictionsConfigurationServiceImpl implements RestrictionsConfigu
     private final AtomicLong noConnectIdleTimeout = new AtomicLong(NO_CONNECT_IDLE_TIMEOUT_DEFAULT);
     private final AtomicLong incomingLimit = new AtomicLong(INCOMING_BANDWIDTH_THROTTLING_DEFAULT);
     private final AtomicInteger maxTopicLength = new AtomicInteger(MAX_TOPIC_LENGTH_DEFAULT);
+    private final AtomicInteger maxTopicFiltersPerPacket = new AtomicInteger(MAX_TOPIC_FILTERS_PER_PACKET_DEFAULT);
+
     @Override
     public long maxConnections() {
         return maxConnections.get();
@@ -58,6 +60,11 @@ public class RestrictionsConfigurationServiceImpl implements RestrictionsConfigu
     @Override
     public int maxTopicLength() {
         return maxTopicLength.get();
+    }
+
+    @Override
+    public int maxTopicFiltersPerPacket() {
+        return maxTopicFiltersPerPacket.get();
     }
 
     @Override
@@ -90,5 +97,11 @@ public class RestrictionsConfigurationServiceImpl implements RestrictionsConfigu
     public void setMaxTopicLength(final int maxTopicLength) {
         log.debug("Setting the maximum topic length to {}", maxTopicLength);
         this.maxTopicLength.set(maxTopicLength);
+    }
+
+    @Override
+    public void setMaxTopicFiltersPerPacket(final int maxTopicFiltersPerPacket) {
+        log.debug("Setting the maximum topic filters per SUBSCRIBE or UNSUBSCRIBE to {}", maxTopicFiltersPerPacket);
+        this.maxTopicFiltersPerPacket.set(maxTopicFiltersPerPacket);
     }
 }

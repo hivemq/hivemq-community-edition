@@ -422,6 +422,19 @@
                     </xs:restriction>
                 </xs:simpleType>
             </xs:element>
+            <xs:element name="max-topic-filters-per-packet" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Topic filters one SUBSCRIBE or UNSUBSCRIBE may carry. A client that sends more is
+                        disconnected. Default: 10000
+                    </xs:documentation>
+                </xs:annotation>
+                <xs:simpleType>
+                    <xs:restriction base="xs:int">
+                        <xs:minInclusive value="1"/>
+                    </xs:restriction>
+                </xs:simpleType>
+            </xs:element>
         </xs:all>
     </xs:complexType>
 

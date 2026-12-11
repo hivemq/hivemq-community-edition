@@ -39,6 +39,7 @@ public interface RestrictionsConfigurationService {
     long NO_CONNECT_IDLE_TIMEOUT_DEFAULT = 10000;
     long INCOMING_BANDWIDTH_THROTTLING_DEFAULT = UNLIMITED_BANDWIDTH;
     int MAX_TOPIC_LENGTH_DEFAULT = UnsignedDataTypes.UNSIGNED_SHORT_MAX_VALUE;
+    int MAX_TOPIC_FILTERS_PER_PACKET_DEFAULT = 10_000;
     /**
      * BOUNDARY VALUES
      */
@@ -49,6 +50,7 @@ public interface RestrictionsConfigurationService {
     long INCOMING_BANDWIDTH_THROTTLING_MINIMUM = 0;
     int MAX_TOPIC_LENGTH_MINIMUM = 1;
     int MAX_TOPIC_LENGTH_MAXIMUM = UnsignedDataTypes.UNSIGNED_SHORT_MAX_VALUE;
+    int MAX_TOPIC_FILTERS_PER_PACKET_MINIMUM = 1;
     /**
      * Returns the maximum allowed connections.
      * <p>
@@ -79,6 +81,11 @@ public interface RestrictionsConfigurationService {
      */
     int maxTopicLength();
 
+    /**
+     * @return the maximum number of topic filters a single SUBSCRIBE or UNSUBSCRIBE may carry
+     */
+    int maxTopicFiltersPerPacket();
+
     void setMaxConnections(long maxConnections);
 
     void setMaxClientIdLength(int maxClientIdLength);
@@ -88,4 +95,6 @@ public interface RestrictionsConfigurationService {
     void setIncomingLimit(long incomingLimit);
 
     void setMaxTopicLength(int maxTopicLength);
+
+    void setMaxTopicFiltersPerPacket(int maxTopicFiltersPerPacket);
 }
