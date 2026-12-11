@@ -103,7 +103,12 @@ public class Mqtt5UnsubscribeDecoder extends AbstractMqttDecoder<UNSUBSCRIBE> {
             return null;
         }
         ImmutableList.Builder<String> topicFilterBuilder = null;
+        int decodedFilters = 0;
         while (buf.isReadable()) {
+            if (topicFilterLimitExceeded(clientConnectionContext, decodedFilters, MessageType.UNSUBSCRIBE)) {
+                return null;
+            }
+            decodedFilters++;
             topicFilterBuilder = decodeTopicFilter(clientConnectionContext, buf, topicFilterBuilder);
             if (topicFilterBuilder == null) {
                 return null;

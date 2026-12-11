@@ -122,7 +122,12 @@ public class Mqtt5SubscribeDecoder extends AbstractMqttDecoder<SUBSCRIBE> {
             return null;
         }
         ImmutableList.Builder<Topic> topicBuilder = null;
+        int decodedFilters = 0;
         while (buf.isReadable()) {
+            if (topicFilterLimitExceeded(clientConnectionContext, decodedFilters, MessageType.SUBSCRIBE)) {
+                return null;
+            }
+            decodedFilters++;
             topicBuilder = decodeTopic(clientConnectionContext, buf, topicBuilder, subscriptionIdentifier);
             if (topicBuilder == null) {
                 return null;

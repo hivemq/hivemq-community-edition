@@ -28,6 +28,8 @@ import static com.hivemq.configuration.service.RestrictionsConfigurationService.
 import static com.hivemq.configuration.service.RestrictionsConfigurationService.MAX_CLIENT_ID_LENGTH_MINIMUM;
 import static com.hivemq.configuration.service.RestrictionsConfigurationService.MAX_CONNECTIONS_DEFAULT;
 import static com.hivemq.configuration.service.RestrictionsConfigurationService.MAX_CONNECTIONS_MINIMUM;
+import static com.hivemq.configuration.service.RestrictionsConfigurationService.MAX_TOPIC_FILTERS_PER_PACKET_DEFAULT;
+import static com.hivemq.configuration.service.RestrictionsConfigurationService.MAX_TOPIC_FILTERS_PER_PACKET_MINIMUM;
 import static com.hivemq.configuration.service.RestrictionsConfigurationService.MAX_TOPIC_LENGTH_DEFAULT;
 import static com.hivemq.configuration.service.RestrictionsConfigurationService.MAX_TOPIC_LENGTH_MAXIMUM;
 import static com.hivemq.configuration.service.RestrictionsConfigurationService.MAX_TOPIC_LENGTH_MINIMUM;
@@ -54,6 +56,8 @@ public class RestrictionConfigurator {
                 .setIncomingLimit(validateIncomingLimit(restrictionsEntity.getIncomingBandwidthThrottling()));
         restrictionsConfigurationService
                 .setMaxTopicLength(validateMaxTopicLength(restrictionsEntity.getMaxTopicLength()));
+        restrictionsConfigurationService.setMaxTopicFiltersPerPacket(
+                validateMaxTopicFiltersPerPacket(restrictionsEntity.getMaxTopicFiltersPerPacket()));
     }
 
     private long validateMaxConnections(final long maxConnections) {
@@ -94,6 +98,18 @@ public class RestrictionConfigurator {
             return MAX_TOPIC_LENGTH_DEFAULT;
         }
         return maxTopicLength;
+    }
+
+    private int validateMaxTopicFiltersPerPacket(final int maxTopicFiltersPerPacket) {
+        if (maxTopicFiltersPerPacket < MAX_TOPIC_FILTERS_PER_PACKET_MINIMUM) {
+            log.warn(
+                    "The configured max-topic-filters-per-packet ({}) must be at least {}. The default value ({}) is used instead.",
+                    maxTopicFiltersPerPacket,
+                    MAX_TOPIC_FILTERS_PER_PACKET_MINIMUM,
+                    MAX_TOPIC_FILTERS_PER_PACKET_DEFAULT);
+            return MAX_TOPIC_FILTERS_PER_PACKET_DEFAULT;
+        }
+        return maxTopicFiltersPerPacket;
     }
 
     private long validateNoConnectIdleTimeout(final long noConnectIdleTimeout) {
