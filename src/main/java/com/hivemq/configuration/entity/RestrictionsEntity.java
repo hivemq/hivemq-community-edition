@@ -24,6 +24,7 @@ import jakarta.xml.bind.annotation.XmlRootElement;
 import static com.hivemq.configuration.service.RestrictionsConfigurationService.INCOMING_BANDWIDTH_THROTTLING_DEFAULT;
 import static com.hivemq.configuration.service.RestrictionsConfigurationService.MAX_CLIENT_ID_LENGTH_DEFAULT;
 import static com.hivemq.configuration.service.RestrictionsConfigurationService.MAX_CONNECTIONS_DEFAULT;
+import static com.hivemq.configuration.service.RestrictionsConfigurationService.MAX_TOPIC_FILTERS_PER_PACKET_DEFAULT;
 import static com.hivemq.configuration.service.RestrictionsConfigurationService.MAX_TOPIC_LENGTH_DEFAULT;
 import static com.hivemq.configuration.service.RestrictionsConfigurationService.NO_CONNECT_IDLE_TIMEOUT_DEFAULT;
 
@@ -46,6 +47,9 @@ public class RestrictionsEntity {
     private @NotNull Long noConnectIdleTimeout = NO_CONNECT_IDLE_TIMEOUT_DEFAULT;
     @XmlElement(name = "incoming-bandwidth-throttling", defaultValue = "0")
     private @NotNull Long incomingBandwidthThrottling = INCOMING_BANDWIDTH_THROTTLING_DEFAULT;
+    @XmlElement(name = "max-topic-filters-per-packet", defaultValue = "10000")
+    private @NotNull Integer maxTopicFiltersPerPacket = MAX_TOPIC_FILTERS_PER_PACKET_DEFAULT;
+
     public long getMaxConnections() {
         return maxConnections;
     }
@@ -64,5 +68,9 @@ public class RestrictionsEntity {
 
     public long getNoConnectIdleTimeout() {
         return noConnectIdleTimeout;
+    }
+
+    public int getMaxTopicFiltersPerPacket() {
+        return maxTopicFiltersPerPacket;
     }
 }

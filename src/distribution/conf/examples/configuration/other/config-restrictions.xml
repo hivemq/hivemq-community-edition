@@ -29,5 +29,7 @@
         <max-client-id-length>65535</max-client-id-length>
         <!-- Incoming/Outgoing limit in bytes/second (0 = unlimited) -->
         <incoming-bandwidth-throttling>0</incoming-bandwidth-throttling>
+        <!-- Maximum number of topic filters in a single SUBSCRIBE or UNSUBSCRIBE packet -->
+        <max-topic-filters-per-packet>10000</max-topic-filters-per-packet>
     </restrictions>
 </hivemq>
