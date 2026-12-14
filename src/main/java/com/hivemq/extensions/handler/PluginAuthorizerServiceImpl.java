@@ -46,11 +46,14 @@ import com.hivemq.extensions.handler.tasks.SubscriptionAuthorizerTask;
 import com.hivemq.extensions.handler.tasks.WillPublishAuthorizationProcessedTask;
 import com.hivemq.extensions.packets.general.UserPropertiesImpl;
 import com.hivemq.extensions.services.auth.Authorizers;
+import com.hivemq.mqtt.handler.connack.MqttConnacker;
 import com.hivemq.mqtt.handler.disconnect.MqttServerDisconnector;
 import com.hivemq.mqtt.handler.publish.IncomingPublishService;
 import com.hivemq.mqtt.handler.subscribe.IncomingSubscribeService;
 import com.hivemq.mqtt.message.connect.CONNECT;
+import com.hivemq.mqtt.message.connect.MqttWillPublish;
 import com.hivemq.mqtt.message.publish.PUBLISH;
+import com.hivemq.mqtt.message.reason.Mqtt5ConnAckReasonCode;
 import com.hivemq.mqtt.message.reason.Mqtt5DisconnectReasonCode;
 import com.hivemq.mqtt.message.subscribe.SUBSCRIBE;
 import com.hivemq.mqtt.message.subscribe.Topic;
@@ -77,6 +80,7 @@ public class PluginAuthorizerServiceImpl implements PluginAuthorizerService {
     private final @NotNull PluginTaskExecutorService pluginTaskExecutorService;
     private final @NotNull ServerInformation serverInformation;
     private final @NotNull MqttServerDisconnector mqttServerDisconnector;
+    private final @NotNull MqttConnacker mqttConnacker;
     private final @NotNull ExtensionPriorityComparator extensionPriorityComparator;
     private final @NotNull IncomingPublishService incomingPublishService;
     private final @NotNull IncomingSubscribeService incomingSubscribeService;
@@ -89,6 +93,7 @@ public class PluginAuthorizerServiceImpl implements PluginAuthorizerService {
             final @NotNull ServerInformation serverInformation,
             final @NotNull HiveMQExtensions hiveMQExtensions,
             final @NotNull MqttServerDisconnector mqttServerDisconnector,
+            final @NotNull MqttConnacker mqttConnacker,
             final @NotNull IncomingPublishService incomingPublishService,
             final @NotNull IncomingSubscribeService incomingSubscribeService) {
         this.authorizers = authorizers;
@@ -97,6 +102,7 @@ public class PluginAuthorizerServiceImpl implements PluginAuthorizerService {
         this.serverInformation = serverInformation;
         this.incomingPublishService = incomingPublishService;
         this.mqttServerDisconnector = mqttServerDisconnector;
+        this.mqttConnacker = mqttConnacker;
         this.extensionPriorityComparator = new ExtensionPriorityComparator(hiveMQExtensions);
         this.incomingSubscribeService = incomingSubscribeService;
         this.allowDollarTopics = MQTT_ALLOW_DOLLAR_TOPICS.get();
@@ -152,7 +158,29 @@ public class PluginAuthorizerServiceImpl implements PluginAuthorizerService {
             // no more processing needed, client is already disconnected
             return;
         }
-        if (!authorizers.areAuthorizersAvailable() || connect.getWillPublish() == null) {
+        final MqttWillPublish willPublish = connect.getWillPublish();
+        if (willPublish == null) {
+            ctx.pipeline()
+                    .fireUserEventTriggered(
+                            new AuthorizeWillResultEvent(connect, new PublishAuthorizerResult(null, null, false)));
+            return;
+        }
+        // if $ topics are not allowed
+        if (!allowDollarTopics && Topics.isDollarTopic(willPublish.getTopic())) {
+            final String logMessage = "Client (ID: " +
+                    clientId +
+                    ", IP: {}) sent will PUBLISH for topic starting with '$' ('" +
+                    willPublish.getTopic() +
+                    "'). This is not allowed. Disconnecting client.";
+            final String reason = "Sent Will PUBLISH for a topic that starts with '$'";
+            mqttConnacker.connackError(ctx.channel(),
+                    logMessage,
+                    reason,
+                    Mqtt5ConnAckReasonCode.PROTOCOL_ERROR,
+                    reason);
+            return;
+        }
+        if (!authorizers.areAuthorizersAvailable()) {
             ctx.pipeline()
                     .fireUserEventTriggered(
                             new AuthorizeWillResultEvent(connect, new PublishAuthorizerResult(null, null, false)));
@@ -169,7 +197,7 @@ public class PluginAuthorizerServiceImpl implements PluginAuthorizerService {
         final AuthorizerProviderInput authorizerProviderInput =
                 new AuthorizerProviderInputImpl(ctx.channel(), serverInformation, clientId);
         final PublishAuthorizerInputImpl input =
-                new PublishAuthorizerInputImpl(connect.getWillPublish(), ctx.channel(), clientId);
+                new PublishAuthorizerInputImpl(willPublish, ctx.channel(), clientId);
         final PublishAuthorizerOutputImpl output = new PublishAuthorizerOutputImpl(asyncer);
         final SettableFuture<PublishAuthorizerOutputImpl> publishProcessedFuture = executePublishAuthorizer(clientId,
                 providerMap,
