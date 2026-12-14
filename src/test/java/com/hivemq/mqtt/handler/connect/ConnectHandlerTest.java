@@ -43,7 +43,6 @@ import com.hivemq.extensions.handler.PluginAuthorizerService;
 import com.hivemq.extensions.handler.PluginAuthorizerServiceImpl.AuthorizeWillResultEvent;
 import com.hivemq.extensions.handler.tasks.PublishAuthorizerResult;
 import com.hivemq.extensions.packets.general.ModifiableDefaultPermissionsImpl;
-import com.hivemq.extensions.services.auth.Authorizers;
 import com.hivemq.extensions.services.builder.TopicPermissionBuilderImpl;
 import com.hivemq.limitation.TopicAliasLimiterImpl;
 import com.hivemq.logging.EventLog;
@@ -134,7 +133,6 @@ public class ConnectHandlerTest {
     private final @NotNull ClientSessionPersistence clientSessionPersistence = mock();
     private final @NotNull EventLog eventLog = mock();
     private final @NotNull ChannelDependencies channelDependencies = mock();
-    private final @NotNull Authorizers authorizers = mock();
     private final @NotNull PluginAuthorizerService pluginAuthorizerService = mock();
     private final @NotNull PluginAuthenticatorServiceImpl internalAuthServiceImpl = mock();
     private FullConfigurationService configurationService;
@@ -1304,7 +1302,6 @@ public class ConnectHandlerTest {
                 mock(PublishPollService.class),
                 mock(SharedSubscriptionService.class),
                 internalAuthServiceImpl,
-                authorizers,
                 pluginAuthorizerService,
                 serverDisconnector,
                 mock(KeepAliveDisconnectService.class));
@@ -1334,6 +1331,15 @@ public class ConnectHandlerTest {
                     invocation.getArgument(3));
             return null;
         }).when(internalAuthServiceImpl).authenticateConnect(any(), any(), any(), any());
+        // behave like the real service without any authorizer extension
+        doAnswer(invocation -> {
+            final ChannelHandlerContext context = invocation.getArgument(0);
+            final CONNECT connect = invocation.getArgument(1);
+            context.pipeline()
+                    .fireUserEventTriggered(new AuthorizeWillResultEvent(connect,
+                            new PublishAuthorizerResult(null, null, false)));
+            return null;
+        }).when(pluginAuthorizerService).authorizeWillPublish(any(), any());
     }
 
     private void buildPipeline() {

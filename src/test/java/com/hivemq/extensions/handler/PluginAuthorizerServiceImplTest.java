@@ -19,6 +19,7 @@ import com.google.common.collect.ImmutableMap;
 import com.hivemq.bootstrap.ClientConnection;
 import com.hivemq.bootstrap.ClientConnectionContext;
 import com.hivemq.common.shutdown.ShutdownHooks;
+import com.hivemq.configuration.service.InternalConfigurations;
 import com.hivemq.extension.sdk.api.annotations.NotNull;
 import com.hivemq.extension.sdk.api.client.parameter.ServerInformation;
 import com.hivemq.extension.sdk.api.services.auth.provider.AuthorizerProvider;
@@ -38,6 +39,7 @@ import com.hivemq.extensions.handler.testextensions.TestPubAuthorizerNextProvide
 import com.hivemq.extensions.handler.testextensions.TestTimeoutAuthorizerProvider;
 import com.hivemq.extensions.services.auth.Authorizers;
 import com.hivemq.logging.EventLog;
+import com.hivemq.mqtt.handler.connack.MqttConnackerImpl;
 import com.hivemq.mqtt.handler.disconnect.MqttServerDisconnector;
 import com.hivemq.mqtt.handler.disconnect.MqttServerDisconnectorImpl;
 import com.hivemq.mqtt.handler.publish.IncomingPublishService;
@@ -45,8 +47,11 @@ import com.hivemq.mqtt.handler.publish.PublishFlushHandler;
 import com.hivemq.mqtt.handler.subscribe.IncomingSubscribeService;
 import com.hivemq.mqtt.message.ProtocolVersion;
 import com.hivemq.mqtt.message.QoS;
+import com.hivemq.mqtt.message.connack.CONNACK;
 import com.hivemq.mqtt.message.connect.CONNECT;
+import com.hivemq.mqtt.message.connect.MqttWillPublish;
 import com.hivemq.mqtt.message.publish.PUBLISH;
+import com.hivemq.mqtt.message.reason.Mqtt5ConnAckReasonCode;
 import com.hivemq.mqtt.message.subscribe.SUBSCRIBE;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
@@ -128,6 +133,7 @@ public class PluginAuthorizerServiceImplTest {
                 serverInformation,
                 hiveMQExtensions,
                 mqttServerDisconnector,
+                new MqttConnackerImpl(eventLog),
                 incomingPublishService,
                 incomingSubscribeService);
         eventsHandler = new CollectUserEventsHandler<>(AuthorizeWillResultEvent.class);
@@ -182,6 +188,66 @@ public class PluginAuthorizerServiceImplTest {
         pluginAuthorizerService.authorizePublish(channelHandlerContext, publish);
         assertFalse(channel.isActive());
         verify(eventLog).clientWasDisconnected(any(Channel.class), anyString());
+    }
+
+    @Test(timeout = 2000)
+    public void test_will_dollar_topic_connack_protocol_error_without_authorizers() {
+        when(authorizers.areAuthorizersAvailable()).thenReturn(false);
+        final CONNECT connect = createMqtt5ConnectWithWill("$SYS/will");
+        pluginAuthorizerService.authorizeWillPublish(channelHandlerContext, connect);
+        channel.runPendingTasks();
+        assertNull(eventsHandler.pollEvent());
+        final CONNACK connack = channel.readOutbound();
+        assertEquals(Mqtt5ConnAckReasonCode.PROTOCOL_ERROR, connack.getReasonCode());
+        assertFalse(channel.isActive());
+        verify(eventLog).clientWasDisconnected(any(Channel.class), anyString());
+    }
+
+    @Test(timeout = 2000)
+    public void test_will_dollar_topic_connack_protocol_error_with_authorizers() {
+        when(authorizers.areAuthorizersAvailable()).thenReturn(true);
+        when(authorizers.getAuthorizerProviderMap()).thenReturn(new HashMap<>());
+        final CONNECT connect = createMqtt5ConnectWithWill("$will");
+        pluginAuthorizerService.authorizeWillPublish(channelHandlerContext, connect);
+        channel.runPendingTasks();
+        assertNull(eventsHandler.pollEvent());
+        final CONNACK connack = channel.readOutbound();
+        assertEquals(Mqtt5ConnAckReasonCode.PROTOCOL_ERROR, connack.getReasonCode());
+        assertFalse(channel.isActive());
+    }
+
+    @Test(timeout = 2000)
+    public void test_will_dollar_topic_allowed_when_configured() {
+        InternalConfigurations.MQTT_ALLOW_DOLLAR_TOPICS.set(true);
+        try {
+            final PluginAuthorizerServiceImpl service = new PluginAuthorizerServiceImpl(authorizers,
+                    new PluginOutputAsyncerImpl(mock(ShutdownHooks.class)),
+                    new PluginTaskExecutorServiceImpl(() -> executor, mock(ShutdownHooks.class)),
+                    serverInformation,
+                    hiveMQExtensions,
+                    new MqttServerDisconnectorImpl(eventLog),
+                    new MqttConnackerImpl(eventLog),
+                    incomingPublishService,
+                    incomingSubscribeService);
+            when(authorizers.areAuthorizersAvailable()).thenReturn(false);
+            final CONNECT connect = createMqtt5ConnectWithWill("$will");
+            service.authorizeWillPublish(channelHandlerContext, connect);
+            channel.runPendingTasks();
+            final AuthorizeWillResultEvent resultEvent = eventsHandler.pollEvent();
+            assertNotNull(resultEvent);
+            assertFalse(resultEvent.getResult().isAuthorizerPresent());
+            assertTrue(channel.isActive());
+        } finally {
+            InternalConfigurations.MQTT_ALLOW_DOLLAR_TOPICS.set(false);
+        }
+    }
+
+    private static @NotNull CONNECT createMqtt5ConnectWithWill(final @NotNull String willTopic) {
+        final MqttWillPublish willPublish = new MqttWillPublish.Mqtt5Builder().withTopic(willTopic)
+                .withQos(QoS.AT_LEAST_ONCE)
+                .withPayload(new byte[]{1, 2, 3})
+                .build();
+        return new CONNECT.Mqtt5Builder().withWillPublish(willPublish).withClientIdentifier("client").build();
     }
 
     @Test(timeout = 2000)

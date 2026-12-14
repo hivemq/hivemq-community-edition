@@ -38,7 +38,6 @@ import com.hivemq.extensions.handler.PluginAuthorizerService;
 import com.hivemq.extensions.handler.PluginAuthorizerServiceImpl.AuthorizeWillResultEvent;
 import com.hivemq.extensions.handler.tasks.PublishAuthorizerResult;
 import com.hivemq.extensions.packets.general.ModifiableDefaultPermissionsImpl;
-import com.hivemq.extensions.services.auth.Authorizers;
 import com.hivemq.limitation.TopicAliasLimiter;
 import com.hivemq.mqtt.handler.KeepAliveDisconnectHandler;
 import com.hivemq.mqtt.handler.KeepAliveDisconnectService;
@@ -110,7 +109,6 @@ public class ConnectHandler extends SimpleChannelInboundHandler<CONNECT> {
     private final @NotNull TopicAliasLimiter topicAliasLimiter;
     private final @NotNull PublishPollService publishPollService;
     private final @NotNull SharedSubscriptionService sharedSubscriptionService;
-    private final @NotNull Authorizers authorizers;
     private final @NotNull PluginAuthenticatorService pluginAuthenticatorService;
     private final @NotNull PluginAuthorizerService pluginAuthorizerService;
     private final @NotNull MqttServerDisconnector mqttServerDisconnector;
@@ -133,7 +131,6 @@ public class ConnectHandler extends SimpleChannelInboundHandler<CONNECT> {
             final @NotNull PublishPollService publishPollService,
             final @NotNull SharedSubscriptionService sharedSubscriptionService,
             final @NotNull PluginAuthenticatorService pluginAuthenticatorService,
-            final @NotNull Authorizers authorizers,
             final @NotNull PluginAuthorizerService pluginAuthorizerService,
             final @NotNull MqttServerDisconnector mqttServerDisconnector,
             final @NotNull KeepAliveDisconnectService keepAliveDisconnectService) {
@@ -147,7 +144,6 @@ public class ConnectHandler extends SimpleChannelInboundHandler<CONNECT> {
         this.publishPollService = publishPollService;
         this.sharedSubscriptionService = sharedSubscriptionService;
         this.pluginAuthenticatorService = pluginAuthenticatorService;
-        this.authorizers = authorizers;
         this.pluginAuthorizerService = pluginAuthorizerService;
         this.mqttServerDisconnector = mqttServerDisconnector;
         this.keepAliveDisconnectService = keepAliveDisconnectService;
@@ -371,14 +367,7 @@ public class ConnectHandler extends SimpleChannelInboundHandler<CONNECT> {
             applyClientSettings(clientSettings, msg, clientConnectionContext.getChannel());
         }
         if (msg.getWillPublish() != null) {
-            if (authorizers.areAuthorizersAvailable()) {
-                ctx.executor().execute(() -> pluginAuthorizerService.authorizeWillPublish(ctx, msg));
-            } else {
-                if (isWillNotAuthorized(ctx, msg)) {
-                    return;
-                }
-                continueAfterWillAuthorization(ctx, clientConnectionContext, msg);
-            }
+            ctx.executor().execute(() -> pluginAuthorizerService.authorizeWillPublish(ctx, msg));
         } else {
             continueAfterWillAuthorization(ctx, clientConnectionContext, msg);
         }
@@ -441,19 +430,6 @@ public class ConnectHandler extends SimpleChannelInboundHandler<CONNECT> {
             return;
         }
         continueAfterWillAuthorization(ctx, clientConnectionContext, msg);
-    }
-
-    private boolean isWillNotAuthorized(@NotNull final ChannelHandlerContext ctx, @NotNull final CONNECT msg) {
-        if (msg.getWillPublish() != null) {
-            final ModifiableDefaultPermissions permissions =
-                    ClientConnectionContext.of(ctx.channel()).getAuthPermissions();
-            if (!DefaultPermissionsEvaluator.checkWillPublish(permissions, msg.getWillPublish())) {
-                // will is not authorized, disconnect client
-                connackWillNotAuthorized(ctx, msg, null, null, null);
-                return true;
-            }
-        }
-        return false;
     }
 
     private void connackWillNotAuthorized(
