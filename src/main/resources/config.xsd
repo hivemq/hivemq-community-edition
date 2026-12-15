@@ -333,7 +333,7 @@
                         <xs:element name="max-packet-size" minOccurs="0">
                             <xs:simpleType>
                                 <xs:annotation>
-                                    <xs:documentation>Size in bytes. Default: 268435460</xs:documentation>
+                                    <xs:documentation>Size in bytes. Default: 10485760 (10 MB). Maximum: 268435460 (256 MB)</xs:documentation>
                                 </xs:annotation>
                                 <xs:restriction base="xs:int">
                                     <xs:minInclusive value="0"/>

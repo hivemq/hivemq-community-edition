@@ -32,6 +32,7 @@ import static com.hivemq.configuration.entity.mqtt.MqttConfigurationDefaults.KEE
 import static com.hivemq.configuration.entity.mqtt.MqttConfigurationDefaults.KEEP_ALIVE_MAX_DEFAULT;
 import static com.hivemq.configuration.entity.mqtt.MqttConfigurationDefaults.MAXIMUM_QOS_DEFAULT;
 import static com.hivemq.configuration.entity.mqtt.MqttConfigurationDefaults.MAX_EXPIRY_INTERVAL_DEFAULT;
+import static com.hivemq.configuration.entity.mqtt.MqttConfigurationDefaults.MAX_PACKET_SIZE_DEFAULT;
 import static com.hivemq.configuration.entity.mqtt.MqttConfigurationDefaults.MAX_QUEUED_MESSAGES_DEFAULT;
 import static com.hivemq.configuration.entity.mqtt.MqttConfigurationDefaults.QUEUED_MESSAGES_STRATEGY_DEFAULT;
 import static com.hivemq.configuration.entity.mqtt.MqttConfigurationDefaults.RETAINED_MESSAGES_ENABLED_DEFAULT;
@@ -41,7 +42,6 @@ import static com.hivemq.configuration.entity.mqtt.MqttConfigurationDefaults.SUB
 import static com.hivemq.configuration.entity.mqtt.MqttConfigurationDefaults.TOPIC_ALIAS_ENABLED_DEFAULT;
 import static com.hivemq.configuration.entity.mqtt.MqttConfigurationDefaults.TOPIC_ALIAS_MAX_PER_CLIENT_DEFAULT;
 import static com.hivemq.configuration.entity.mqtt.MqttConfigurationDefaults.WILDCARD_SUBSCRIPTIONS_ENABLED_DEFAULT;
-import static com.hivemq.mqtt.message.connect.Mqtt5CONNECT.DEFAULT_MAXIMUM_PACKET_SIZE_NO_LIMIT;
 import static com.hivemq.mqtt.message.connect.Mqtt5CONNECT.SESSION_EXPIRY_MAX;
 
 /**
@@ -55,7 +55,7 @@ public class MqttConfigurationServiceImpl implements MqttConfigurationService {
     private final AtomicLong maxClientSessionExpiryInterval = new AtomicLong(SESSION_EXPIRY_MAX);
     private final AtomicLong maxMessageExpiryInterval = new AtomicLong(MAX_EXPIRY_INTERVAL_DEFAULT);
     private final AtomicInteger serverReceiveMaximum = new AtomicInteger(SERVER_RECEIVE_MAXIMUM_DEFAULT);
-    private final AtomicInteger maxPacketSize = new AtomicInteger(DEFAULT_MAXIMUM_PACKET_SIZE_NO_LIMIT);
+    private final AtomicInteger maxPacketSize = new AtomicInteger(MAX_PACKET_SIZE_DEFAULT);
     private final AtomicLong maxQueuedMessages = new AtomicLong(MAX_QUEUED_MESSAGES_DEFAULT);
     private final AtomicReference<QueuedMessagesStrategy> queuedMessagesStrategy =
             new AtomicReference<>(QUEUED_MESSAGES_STRATEGY_DEFAULT);

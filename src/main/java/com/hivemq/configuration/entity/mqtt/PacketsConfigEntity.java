@@ -20,7 +20,7 @@ import jakarta.xml.bind.annotation.XmlAccessorType;
 import jakarta.xml.bind.annotation.XmlElement;
 import jakarta.xml.bind.annotation.XmlRootElement;
 
-import static com.hivemq.mqtt.message.connack.Mqtt5CONNACK.DEFAULT_MAXIMUM_PACKET_SIZE_NO_LIMIT;
+import static com.hivemq.configuration.entity.mqtt.MqttConfigurationDefaults.MAX_PACKET_SIZE_DEFAULT;
 
 /**
  * @author Florian Limpöck
@@ -31,8 +31,8 @@ import static com.hivemq.mqtt.message.connack.Mqtt5CONNACK.DEFAULT_MAXIMUM_PACKE
 @SuppressWarnings({"FieldMayBeFinal", "FieldCanBeLocal"})
 public class PacketsConfigEntity {
 
-    @XmlElement(name = "max-packet-size", defaultValue = "268435460")
-    private int maxPacketSize = DEFAULT_MAXIMUM_PACKET_SIZE_NO_LIMIT;
+    @XmlElement(name = "max-packet-size", defaultValue = "10485760")
+    private int maxPacketSize = MAX_PACKET_SIZE_DEFAULT;
     public int getMaxPacketSize() {
         return maxPacketSize;
     }
