@@ -36,6 +36,7 @@ import static com.hivemq.configuration.service.RestrictionsConfigurationService.
 import static com.hivemq.configuration.service.RestrictionsConfigurationService.NO_CONNECT_IDLE_TIMEOUT_DEFAULT;
 import static com.hivemq.configuration.service.RestrictionsConfigurationService.NO_CONNECT_IDLE_TIMEOUT_MINIMUM;
 import static com.hivemq.configuration.service.RestrictionsConfigurationService.UNLIMITED_CONNECTIONS;
+import static com.hivemq.configuration.service.RestrictionsConfigurationService.UNLIMITED_TOPIC_FILTERS_PER_PACKET;
 
 public class RestrictionConfigurator {
 
@@ -103,11 +104,14 @@ public class RestrictionConfigurator {
     private int validateMaxTopicFiltersPerPacket(final int maxTopicFiltersPerPacket) {
         if (maxTopicFiltersPerPacket < MAX_TOPIC_FILTERS_PER_PACKET_MINIMUM) {
             log.warn(
-                    "The configured max-topic-filters-per-packet ({}) must be at least {}. The default value ({}) is used instead.",
+                    "The configured max-topic-filters-per-packet ({}) must be at least {} (0 or -1 = unlimited). The default value ({}) is used instead.",
                     maxTopicFiltersPerPacket,
                     MAX_TOPIC_FILTERS_PER_PACKET_MINIMUM,
                     MAX_TOPIC_FILTERS_PER_PACKET_DEFAULT);
             return MAX_TOPIC_FILTERS_PER_PACKET_DEFAULT;
+        }
+        if (maxTopicFiltersPerPacket <= 0) {
+            return UNLIMITED_TOPIC_FILTERS_PER_PACKET;
         }
         return maxTopicFiltersPerPacket;
     }

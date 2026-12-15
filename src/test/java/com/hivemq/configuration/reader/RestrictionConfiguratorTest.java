@@ -26,6 +26,7 @@ import static com.hivemq.configuration.service.RestrictionsConfigurationService.
 import static com.hivemq.configuration.service.RestrictionsConfigurationService.MAX_TOPIC_FILTERS_PER_PACKET_DEFAULT;
 import static com.hivemq.configuration.service.RestrictionsConfigurationService.MAX_TOPIC_LENGTH_DEFAULT;
 import static com.hivemq.configuration.service.RestrictionsConfigurationService.NO_CONNECT_IDLE_TIMEOUT_DEFAULT;
+import static com.hivemq.configuration.service.RestrictionsConfigurationService.UNLIMITED_TOPIC_FILTERS_PER_PACKET;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.Assert.assertEquals;
 
@@ -95,9 +96,29 @@ public class RestrictionConfiguratorTest extends AbstractConfigurationTest {
     }
 
     @Test
-    public void test_max_topic_filters_per_packet_zero_uses_default() throws Exception {
+    public void test_max_topic_filters_per_packet_zero_is_unlimited() throws Exception {
         final String contents = "<hivemq><restrictions>" +
                 "<max-topic-filters-per-packet>0</max-topic-filters-per-packet>" +
+                "</restrictions></hivemq>";
+        Files.write(contents.getBytes(UTF_8), xmlFile);
+        reader.applyConfig();
+        assertEquals(UNLIMITED_TOPIC_FILTERS_PER_PACKET, restrictionsConfigurationService.maxTopicFiltersPerPacket());
+    }
+
+    @Test
+    public void test_max_topic_filters_per_packet_minus_one_is_unlimited() throws Exception {
+        final String contents = "<hivemq><restrictions>" +
+                "<max-topic-filters-per-packet>-1</max-topic-filters-per-packet>" +
+                "</restrictions></hivemq>";
+        Files.write(contents.getBytes(UTF_8), xmlFile);
+        reader.applyConfig();
+        assertEquals(UNLIMITED_TOPIC_FILTERS_PER_PACKET, restrictionsConfigurationService.maxTopicFiltersPerPacket());
+    }
+
+    @Test
+    public void test_max_topic_filters_per_packet_below_minus_one_uses_default() throws Exception {
+        final String contents = "<hivemq><restrictions>" +
+                "<max-topic-filters-per-packet>-2</max-topic-filters-per-packet>" +
                 "</restrictions></hivemq>";
         Files.write(contents.getBytes(UTF_8), xmlFile);
         reader.applyConfig();
