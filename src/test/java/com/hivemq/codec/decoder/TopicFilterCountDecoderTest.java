@@ -108,6 +108,18 @@ public class TopicFilterCountDecoderTest {
     }
 
     @Test
+    public void unlimited_decodes_more_than_the_default_limit() {
+        for (final Shape shape : Shape.values()) {
+            createChannel(shape.protocolVersion, RestrictionsConfigurationService.UNLIMITED_TOPIC_FILTERS_PER_PACKET);
+
+            channel.writeInbound(encode(shape, 20_000));
+
+            assertEquals(shape.name(), 20_000, decodedFilterCount(shape));
+            assertTrue(shape.name(), channel.isActive());
+        }
+    }
+
+    @Test
     public void subscribe_with_200000_filters_is_refused() {
         createChannel(ProtocolVersion.MQTTv5, RestrictionsConfigurationService.MAX_TOPIC_FILTERS_PER_PACKET_DEFAULT);
 

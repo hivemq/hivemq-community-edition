@@ -845,6 +845,8 @@ public abstract class AbstractMqttDecoder<T extends Message> extends MqttDecoder
      * yields. The count is the caller's local variable: the decoders are singletons shared by every connection.
      * <p>
      * Results in {@link MqttCommonReasonCode#QUOTA_EXCEEDED} with DISCONNECT; an MQTT 3 connection is closed.
+     * <p>
+     * A limit of {@code 0} or less means unlimited.
      *
      * @param clientConnectionContext the connection of the mqtt client
      * @param decodedFilters          the topic filters already decoded from this packet
@@ -855,7 +857,7 @@ public abstract class AbstractMqttDecoder<T extends Message> extends MqttDecoder
             final @NotNull ClientConnectionContext clientConnectionContext,
             final int decodedFilters,
             final @NotNull MessageType messageType) {
-        if (decodedFilters < maxTopicFiltersPerPacket) {
+        if (maxTopicFiltersPerPacket <= 0 || decodedFilters < maxTopicFiltersPerPacket) {
             return false;
         }
         disconnector.disconnect(clientConnectionContext.getChannel(),
