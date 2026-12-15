@@ -218,7 +218,7 @@ public class PluginAuthorizerServiceImplTest {
 
     @Test(timeout = 2000)
     public void test_will_dollar_topic_allowed_when_configured() {
-        InternalConfigurations.MQTT_ALLOW_DOLLAR_TOPICS.set(true);
+        final boolean previousAllowDollarTopics = InternalConfigurations.MQTT_ALLOW_DOLLAR_TOPICS.getAndSet(true);
         try {
             final PluginAuthorizerServiceImpl service = new PluginAuthorizerServiceImpl(authorizers,
                     new PluginOutputAsyncerImpl(mock(ShutdownHooks.class)),
@@ -238,7 +238,7 @@ public class PluginAuthorizerServiceImplTest {
             assertFalse(resultEvent.getResult().isAuthorizerPresent());
             assertTrue(channel.isActive());
         } finally {
-            InternalConfigurations.MQTT_ALLOW_DOLLAR_TOPICS.set(false);
+            InternalConfigurations.MQTT_ALLOW_DOLLAR_TOPICS.set(previousAllowDollarTopics);
         }
     }
 
