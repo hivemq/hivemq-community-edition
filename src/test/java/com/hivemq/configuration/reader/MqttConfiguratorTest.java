@@ -21,6 +21,7 @@ import com.hivemq.mqtt.message.QoS;
 import org.junit.Test;
 
 import static com.hivemq.configuration.entity.mqtt.MqttConfigurationDefaults.MAX_EXPIRY_INTERVAL_DEFAULT;
+import static com.hivemq.configuration.entity.mqtt.MqttConfigurationDefaults.MAX_PACKET_SIZE_DEFAULT;
 import static com.hivemq.configuration.entity.mqtt.MqttConfigurationDefaults.TOPIC_ALIAS_MAX_PER_CLIENT_MAXIMUM;
 import static com.hivemq.mqtt.message.connect.Mqtt5CONNECT.DEFAULT_MAXIMUM_PACKET_SIZE_NO_LIMIT;
 import static com.hivemq.mqtt.message.connect.Mqtt5CONNECT.SESSION_EXPIRE_ON_DISCONNECT;
@@ -200,6 +201,19 @@ public class MqttConfiguratorTest extends AbstractConfigurationTest {
     }
 
     @Test
+    public void test_max_packet_size_default() throws Exception {
+        final String contents = """
+                <hivemq>
+                <mqtt>
+                </mqtt>
+                </hivemq>""";
+        Files.write(contents.getBytes(UTF_8), xmlFile);
+        reader.applyConfig();
+        assertEquals(10 * 1024 * 1024, MAX_PACKET_SIZE_DEFAULT);
+        assertEquals(MAX_PACKET_SIZE_DEFAULT, mqttConfigurationService.maxPacketSize());
+    }
+
+    @Test
     public void test_max_packet_size_max() throws Exception {
         final int maxPacketSize = 268435460;
         final String contents = """
@@ -245,7 +259,7 @@ public class MqttConfiguratorTest extends AbstractConfigurationTest {
                 </hivemq>""".formatted(maxPacketSize);
         Files.write(contents.getBytes(UTF_8), xmlFile);
         reader.applyConfig();
-        // we expect the default to be set -> 268435460 and not 268435461
+        // we expect the protocol maximum to be set -> 268435460 and not 268435461
         assertEquals(DEFAULT_MAXIMUM_PACKET_SIZE_NO_LIMIT, mqttConfigurationService.maxPacketSize());
     }
 
@@ -263,8 +277,8 @@ public class MqttConfiguratorTest extends AbstractConfigurationTest {
                 </hivemq>""".formatted(maxPacketSize);
         Files.write(contents.getBytes(UTF_8), xmlFile);
         reader.applyConfig();
-        // we expect the default to be set -> 268435460 and not -1
-        assertEquals(268435460, mqttConfigurationService.maxPacketSize());
+        // we expect the default to be set -> 10485760 and not -1
+        assertEquals(MAX_PACKET_SIZE_DEFAULT, mqttConfigurationService.maxPacketSize());
     }
 
     @Test
@@ -281,8 +295,8 @@ public class MqttConfiguratorTest extends AbstractConfigurationTest {
                 </hivemq>""".formatted(maxPacketSize);
         Files.write(contents.getBytes(UTF_8), xmlFile);
         reader.applyConfig();
-        // we expect the default to be set -> 268435460 and not 0
-        assertEquals(268435460, mqttConfigurationService.maxPacketSize());
+        // we expect the default to be set -> 10485760 and not 0
+        assertEquals(MAX_PACKET_SIZE_DEFAULT, mqttConfigurationService.maxPacketSize());
     }
 
     @Test
@@ -298,7 +312,7 @@ public class MqttConfiguratorTest extends AbstractConfigurationTest {
                 </hivemq>""";
         Files.write(contents.getBytes(UTF_8), xmlFile);
         reader.applyConfig();
-        // we expect the default to be set -> 268435460 and not 'I am a string'
-        assertEquals(268435460, mqttConfigurationService.maxPacketSize());
+        // we expect the default to be set -> 10485760 and not 'I am a string'
+        assertEquals(MAX_PACKET_SIZE_DEFAULT, mqttConfigurationService.maxPacketSize());
     }
 }

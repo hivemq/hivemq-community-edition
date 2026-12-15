@@ -42,4 +42,9 @@ public class MqttConfigurationDefaults {
     public static final boolean SUBSCRIPTION_IDENTIFIER_ENABLED_DEFAULT = true;
     public static final boolean KEEP_ALIVE_ALLOW_UNLIMITED_DEFAULT = true;
     public static final int KEEP_ALIVE_MAX_DEFAULT = UnsignedDataTypes.UNSIGNED_SHORT_MAX_VALUE;
+    /**
+     * Default maximum packet size in bytes (10 MB). Larger values up to the MQTT protocol limit
+     * ({@link com.hivemq.mqtt.message.connect.Mqtt5CONNECT#DEFAULT_MAXIMUM_PACKET_SIZE_NO_LIMIT}) can be configured.
+     */
+    public static final int MAX_PACKET_SIZE_DEFAULT = 10 * 1024 * 1024;
 }

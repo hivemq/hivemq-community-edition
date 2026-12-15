@@ -26,6 +26,7 @@ import org.slf4j.LoggerFactory;
 import static com.hivemq.configuration.entity.mqtt.MqttConfigurationDefaults.KEEP_ALIVE_MAX_DEFAULT;
 import static com.hivemq.configuration.entity.mqtt.MqttConfigurationDefaults.MAXIMUM_QOS_DEFAULT;
 import static com.hivemq.configuration.entity.mqtt.MqttConfigurationDefaults.MAX_EXPIRY_INTERVAL_DEFAULT;
+import static com.hivemq.configuration.entity.mqtt.MqttConfigurationDefaults.MAX_PACKET_SIZE_DEFAULT;
 import static com.hivemq.configuration.entity.mqtt.MqttConfigurationDefaults.SERVER_RECEIVE_MAXIMUM_DEFAULT;
 import static com.hivemq.configuration.entity.mqtt.MqttConfigurationDefaults.TOPIC_ALIAS_MAX_PER_CLIENT_MAXIMUM;
 import static com.hivemq.configuration.entity.mqtt.MqttConfigurationDefaults.TOPIC_ALIAS_MAX_PER_CLIENT_MINIMUM;
@@ -122,8 +123,8 @@ public class MqttConfigurator {
         if (maxPacketSize < 1) {
             log.warn("The configured max packet size ({}) is too short. It was set to {} bytes instead.",
                     maxPacketSize,
-                    DEFAULT_MAXIMUM_PACKET_SIZE_NO_LIMIT);
-            return DEFAULT_MAXIMUM_PACKET_SIZE_NO_LIMIT;
+                    MAX_PACKET_SIZE_DEFAULT);
+            return MAX_PACKET_SIZE_DEFAULT;
         }
         if (maxPacketSize > DEFAULT_MAXIMUM_PACKET_SIZE_NO_LIMIT) {
             log.warn("The configured max packet size ({}) is too high. It was set to {} bytes instead.",
