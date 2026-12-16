@@ -32,6 +32,7 @@ import com.hivemq.persistence.SingleWriterService;
 import com.hivemq.persistence.clientqueue.ClientQueuePersistence;
 import com.hivemq.persistence.connection.ConnectionPersistenceImpl;
 import com.hivemq.persistence.local.ClientSessionLocalPersistence;
+import com.hivemq.persistence.qos.IncomingMessageFlowPersistence;
 import io.netty.channel.Channel;
 import io.netty.channel.embedded.EmbeddedChannel;
 import org.junit.After;
@@ -62,6 +63,7 @@ public class ClientSessionPersistenceImplTest {
     private ClientSessionLocalPersistence localPersistence;
     private ClientSessionSubscriptionPersistence subscriptionPersistence;
     private ClientQueuePersistence clientQueuePersistence;
+    private IncomingMessageFlowPersistence incomingMessageFlowPersistence;
     private PendingWillMessages pendingWillMessages;
     private MqttServerDisconnector mqttServerDisconnector;
     private ConnectionPersistenceImpl connectionPersistence;
@@ -72,6 +74,7 @@ public class ClientSessionPersistenceImplTest {
         localPersistence = mock(ClientSessionLocalPersistence.class);
         subscriptionPersistence = mock(ClientSessionSubscriptionPersistence.class);
         clientQueuePersistence = mock(ClientQueuePersistence.class);
+        incomingMessageFlowPersistence = mock(IncomingMessageFlowPersistence.class);
         pendingWillMessages = mock(PendingWillMessages.class);
         mqttServerDisconnector = mock(MqttServerDisconnector.class);
         connectionPersistence = mock(ConnectionPersistenceImpl.class);
@@ -85,7 +88,8 @@ public class ClientSessionPersistenceImplTest {
                 mock(EventLog.class),
                 pendingWillMessages,
                 mqttServerDisconnector,
-                new Chunker());
+                new Chunker(),
+                incomingMessageFlowPersistence);
     }
 
     @After
@@ -208,6 +212,7 @@ public class ClientSessionPersistenceImplTest {
         clientSessionPersistence.cleanClientData("client").get();
         verify(subscriptionPersistence).removeAll("client");
         verify(clientQueuePersistence).clear("client", false);
+        verify(incomingMessageFlowPersistence).delete("client");
     }
 
     @Test
