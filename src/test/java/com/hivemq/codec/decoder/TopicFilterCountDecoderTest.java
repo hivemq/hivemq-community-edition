@@ -46,6 +46,7 @@ import static org.junit.Assert.assertTrue;
 public class TopicFilterCountDecoderTest {
 
     private enum Shape {
+
         MQTT5_SUBSCRIBE(ProtocolVersion.MQTTv5, true),
         MQTT5_UNSUBSCRIBE(ProtocolVersion.MQTTv5, false),
         MQTT3_SUBSCRIBE(ProtocolVersion.MQTTv3_1_1, true),
@@ -95,13 +96,11 @@ public class TopicFilterCountDecoderTest {
     @Test
     public void default_limit_is_10000() {
         for (final Shape shape : Shape.values()) {
-            createChannel(shape.protocolVersion,
-                    RestrictionsConfigurationService.MAX_TOPIC_FILTERS_PER_PACKET_DEFAULT);
+            createChannel(shape.protocolVersion, RestrictionsConfigurationService.MAX_TOPIC_FILTERS_PER_PACKET_DEFAULT);
             channel.writeInbound(encode(shape, 10_000));
             assertEquals(shape.name(), 10_000, decodedFilterCount(shape));
 
-            createChannel(shape.protocolVersion,
-                    RestrictionsConfigurationService.MAX_TOPIC_FILTERS_PER_PACKET_DEFAULT);
+            createChannel(shape.protocolVersion, RestrictionsConfigurationService.MAX_TOPIC_FILTERS_PER_PACKET_DEFAULT);
             channel.writeInbound(encode(shape, 10_001));
             assertRefused(shape);
         }
