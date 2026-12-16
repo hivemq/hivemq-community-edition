@@ -1336,8 +1336,8 @@ public class ConnectHandlerTest {
             final ChannelHandlerContext context = invocation.getArgument(0);
             final CONNECT connect = invocation.getArgument(1);
             context.pipeline()
-                    .fireUserEventTriggered(new AuthorizeWillResultEvent(connect,
-                            new PublishAuthorizerResult(null, null, false)));
+                    .fireUserEventTriggered(
+                            new AuthorizeWillResultEvent(connect, new PublishAuthorizerResult(null, null, false)));
             return null;
         }).when(pluginAuthorizerService).authorizeWillPublish(any(), any());
     }
