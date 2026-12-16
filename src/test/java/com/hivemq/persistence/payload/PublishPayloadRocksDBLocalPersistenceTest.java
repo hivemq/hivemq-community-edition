@@ -20,6 +20,7 @@ import com.hivemq.extension.sdk.api.annotations.NotNull;
 import com.hivemq.mqtt.message.publish.PUBLISH;
 import com.hivemq.persistence.PersistenceStartup;
 import com.hivemq.util.LocalPersistenceFileUtil;
+import com.sun.management.OperatingSystemMXBean;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.junit.After;
 import org.junit.Before;
@@ -28,6 +29,7 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import util.LogbackCapturingAppender;
 
+import java.lang.management.ManagementFactory;
 import java.util.List;
 
 import static org.junit.Assert.assertArrayEquals;
@@ -56,7 +58,12 @@ public class PublishPayloadRocksDBLocalPersistenceTest {
         InternalConfigurations.PAYLOAD_PERSISTENCE_BUCKET_COUNT.set(8);
         when(localPersistenceFileUtil.getVersionedLocalPersistenceFolder(anyString(), anyString()))
                 .thenReturn(temporaryFolder.newFolder());
-        InternalConfigurations.PAYLOAD_PERSISTENCE_MEMTABLE_SIZE_PORTION.set(1024);
+        // The memtable size scales with the physical memory. We fix it at 1 MiB per bucket, so the run time does not
+        // depend on the host.
+        final long physicalMemory =
+                ((OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean()).getTotalPhysicalMemorySize();
+        InternalConfigurations.PAYLOAD_PERSISTENCE_MEMTABLE_SIZE_PORTION.set((int) Math.max(1,
+                physicalMemory / InternalConfigurations.PAYLOAD_PERSISTENCE_BUCKET_COUNT.get() / (1024 * 1024)));
         InternalConfigurations.PAYLOAD_PERSISTENCE_BLOCK_CACHE_SIZE_PORTION.set(16);
         persistenceStartup = new PersistenceStartup();
         persistence = new PublishPayloadRocksDBLocalPersistence(localPersistenceFileUtil, persistenceStartup);
