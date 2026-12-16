@@ -12,6 +12,8 @@ This repo publishes through **three different paths**, each with its own configu
 | GitHub Actions Publish (`release:published`) | [`.github/workflows/publish.yml`](.github/workflows/publish.yml) | 11 + 21 | `./gradlew publishEmbeddedPublicationToMavenCentral` |
 | JitPack (consumer-on-demand) | [`jitpack.yml`](jitpack.yml) | 21 | `./gradlew publishToMavenLocal -PsigningDisabled=true` |
 
+When the publish job succeeds, `publish.yml` calls [`.github/workflows/image-sbom.yml`](.github/workflows/image-sbom.yml), which writes and attests the CycloneDX SBOM of each platform image of `hivemq/hivemq-ce:<version>` with hivemq-image-sbom-action and adds the files to the GitHub release. It runs no Gradle build; run it by hand from `master` or the release tag to complete the SBOMs of a published version.
+
 **Rule of thumb:** if you change any of the following, re-verify the *publish path* still works on a clean checkout with JDK 21 only (the jitpack environment is the strictest):
 
 - `build.gradle.kts` (especially anything touching `publishing`, `signing`, `shadow`, `components["java"]`)

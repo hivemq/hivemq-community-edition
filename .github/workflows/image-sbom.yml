@@ -1,0 +1,96 @@
+# writes and attests the CycloneDX SBOM of each platform image of hivemq/hivemq-ce:<version>
+# and adds the files to the release <version>
+name: Image SBOM on Docker Hub
+run-name: Image SBOM of ${{ inputs.version }}
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version of the published image
+        required: true
+        type: string
+    secrets:
+      COSIGN_PRIVATE_KEY_DOCKER_HUB:
+        required: true
+      COSIGN_PASSWORD_DOCKER_HUB:
+        required: true
+      DOCKER_USERNAME:
+        required: true
+      DOCKER_TOKEN:
+        required: true
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version of a published image whose SBOMs are missing, e.g. 2026.5
+        required: true
+        type: string
+
+jobs:
+  image-sbom:
+    name: Write, attest and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    # a release and a manual run for the same version must not attest at the same time
+    concurrency:
+      group: image-sbom-${{ inputs.version }}
+      cancel-in-progress: false
+    env:
+      VERSION: ${{ inputs.version }}
+      # publish.yml checks the same license values before anything is published
+      LICENSE: Apache-2.0
+      LICENSE_URL: https://www.apache.org/licenses/LICENSE-2.0
+    steps:
+      - name: Check the ref, the version and the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # attestations cannot be removed, so only master's or the release tag's workflow attests
+          if [[ "$GITHUB_REF" != refs/heads/master && "$GITHUB_REF" != "refs/tags/${VERSION}" ]]; then
+            echo "::error::run this workflow from master or from the tag ${VERSION}, not ${GITHUB_REF}"
+            exit 1
+          fi
+          if [[ ! "$VERSION" =~ ^[0-9]{4}\.[0-9]+$ ]]; then
+            echo "::error::'${VERSION}' is not a release version YYYY.N"
+            exit 1
+          fi
+          # the GitHub release receives the SBOM files
+          gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json tagName > /dev/null
+
+      - name: SBOM of the HiveMQ Community Edition image
+        uses: hivemq/hivemq-image-sbom-action@8f06c7213e67d1a8ea56247d15ffb3d85128239f # v1.0.0
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY_DOCKER_HUB }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD_DOCKER_HUB }}
+          REGISTRY_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.DOCKER_TOKEN }}
+        with:
+          image: hivemq/hivemq-ce:${{ inputs.version }}
+          version: ${{ inputs.version }}
+          out: image-sbom
+          license: ${{ env.LICENSE }}
+          license-url: ${{ env.LICENSE_URL }}
+
+      - name: Keep the SBOM files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: image-sbom-${{ inputs.version }}
+          path: image-sbom/*
+          if-no-files-found: error
+
+      - name: Add the SBOM files to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # labels, so that the release page does not show them as SBOMs of the zip
+          assets=()
+          for file in image-sbom/*.cdx.json; do
+            arch=${file##*-linux-}
+            arch=${arch%.cdx.json}
+            image="Docker image hivemq/hivemq-ce:${VERSION} (linux/${arch})"
+            assets+=("${file}#SBOM of the ${image}" "${file}.sha256#SHA-256 of the SBOM of the ${image}")
+          done
+          # --clobber: a rerun writes the same files again
+          gh release upload "$VERSION" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
