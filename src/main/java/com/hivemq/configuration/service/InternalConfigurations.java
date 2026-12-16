@@ -338,6 +338,12 @@ public class InternalConfigurations {
      */
     public static final int ROCKSDB_LOG_FILES_COUNT = 2;
     /**
+     * Enable or disable `fallocate`. From the docs: By default, RocksDB preallocates space for WAL, SST, Manifest
+     * files, the extra space is truncated when the file is written. See
+     * https://github.com/facebook/rocksdb/blob/23af6786a997d3592e8a68f1a8d9e0699a6eae36/include/rocksdb/options.h#L848-L857.
+     */
+    public static final AtomicBoolean ROCKSDB_FALLOCATE_ENABLED = new AtomicBoolean(false);
+    /**
      * The maximum size stats history buffer that is used to dump stats to the LOG file
      */
     public static final int OCKSDB_STATS_HISTORY_BUFFER_SIZE_BYTES = 64 * 1024; // 64KB

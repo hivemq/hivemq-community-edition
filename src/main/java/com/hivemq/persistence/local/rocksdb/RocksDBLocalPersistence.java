@@ -104,6 +104,7 @@ public abstract class RocksDBLocalPersistence implements LocalPersistence, FileP
             options.setCreateIfMissing(true);
             options.setTableFormatConfig(tableConfig);
             options.setWriteBufferSize(memTableSize);
+            options.setAllowFAllocate(InternalConfigurations.ROCKSDB_FALLOCATE_ENABLED.get());
             options.setStatsPersistPeriodSec(InternalConfigurations.ROCKSDB_STATS_PERSIST_PERIOD_SEC);
             options.setStatsDumpPeriodSec(InternalConfigurations.ROCKSDB_STATS_PERSIST_PERIOD_SEC);
             options.setMaxLogFileSize(InternalConfigurations.ROCKSDB_MAX_LOG_FILE_SIZE_BYTES);
@@ -140,6 +141,7 @@ public abstract class RocksDBLocalPersistence implements LocalPersistence, FileP
             options.setCreateIfMissing(true);
             options.setTableFormatConfig(tableConfig);
             options.setWriteBufferSize(memTableSize);
+            options.setAllowFAllocate(InternalConfigurations.ROCKSDB_FALLOCATE_ENABLED.get());
             options.setStatsPersistPeriodSec(InternalConfigurations.ROCKSDB_STATS_PERSIST_PERIOD_SEC);
             options.setStatsDumpPeriodSec(InternalConfigurations.ROCKSDB_STATS_PERSIST_PERIOD_SEC);
             options.setMaxLogFileSize(InternalConfigurations.ROCKSDB_MAX_LOG_FILE_SIZE_BYTES);
