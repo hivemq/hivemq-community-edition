@@ -42,6 +42,7 @@ import com.hivemq.persistence.clientsession.task.ClientSessionCleanUpTask;
 import com.hivemq.persistence.connection.ConnectionPersistence;
 import com.hivemq.persistence.local.ClientSessionLocalPersistence;
 import com.hivemq.persistence.payload.PublishPayloadPersistence;
+import com.hivemq.persistence.qos.IncomingMessageFlowPersistence;
 import com.hivemq.persistence.util.FutureUtils;
 import io.netty.channel.ChannelFutureListener;
 import org.slf4j.Logger;
@@ -65,6 +66,7 @@ public class ClientSessionPersistenceImpl extends AbstractPersistence implements
     private final @NotNull ClientSessionLocalPersistence localPersistence;
     private final @NotNull ClientSessionSubscriptionPersistence subscriptionPersistence;
     private final @NotNull ClientQueuePersistence clientQueuePersistence;
+    private final @NotNull IncomingMessageFlowPersistence incomingMessageFlowPersistence;
     private final @NotNull ProducerQueues singleWriter;
     private final @NotNull ConnectionPersistence connectionPersistence;
     private final @NotNull EventLog eventLog;
@@ -81,9 +83,11 @@ public class ClientSessionPersistenceImpl extends AbstractPersistence implements
             final @NotNull EventLog eventLog,
             final @NotNull PendingWillMessages pendingWillMessages,
             final @NotNull MqttServerDisconnector mqttServerDisconnector,
-            final @NotNull Chunker chunker) {
+            final @NotNull Chunker chunker,
+            final @NotNull IncomingMessageFlowPersistence incomingMessageFlowPersistence) {
         this.localPersistence = localPersistence;
         this.clientQueuePersistence = clientQueuePersistence;
+        this.incomingMessageFlowPersistence = incomingMessageFlowPersistence;
         this.connectionPersistence = connectionPersistence;
         this.eventLog = eventLog;
         this.pendingWillMessages = pendingWillMessages;
@@ -256,6 +260,7 @@ public class ClientSessionPersistenceImpl extends AbstractPersistence implements
 
     @Override
     public @NotNull ListenableFuture<Void> cleanClientData(final @NotNull String clientId) {
+        incomingMessageFlowPersistence.delete(clientId);
         final ImmutableList.Builder<ListenableFuture<Void>> builder = ImmutableList.builder();
         builder.add(subscriptionPersistence.removeAll(clientId));
         builder.add(clientQueuePersistence.clear(clientId, false));
