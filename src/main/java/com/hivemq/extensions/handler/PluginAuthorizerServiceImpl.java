@@ -167,17 +167,12 @@ public class PluginAuthorizerServiceImpl implements PluginAuthorizerService {
         }
         // if $ topics are not allowed
         if (!allowDollarTopics && Topics.isDollarTopic(willPublish.getTopic())) {
-            final String logMessage = "Client (ID: " +
-                    clientId +
-                    ", IP: {}) sent will PUBLISH for topic starting with '$' ('" +
-                    willPublish.getTopic() +
-                    "'). This is not allowed. Disconnecting client.";
+            final String logMessage =
+                    "Client (ID: " + clientId + ", IP: {}) sent will PUBLISH for topic starting with '$' ('" +
+                            willPublish.getTopic() + "'). This is not allowed. Disconnecting client.";
             final String reason = "Sent Will PUBLISH for a topic that starts with '$'";
-            mqttConnacker.connackError(ctx.channel(),
-                    logMessage,
-                    reason,
-                    Mqtt5ConnAckReasonCode.PROTOCOL_ERROR,
-                    reason);
+            mqttConnacker
+                    .connackError(ctx.channel(), logMessage, reason, Mqtt5ConnAckReasonCode.PROTOCOL_ERROR, reason);
             return;
         }
         if (!authorizers.areAuthorizersAvailable()) {
@@ -196,8 +191,7 @@ public class PluginAuthorizerServiceImpl implements PluginAuthorizerService {
         final ClientAuthorizers clientAuthorizers = getClientAuthorizers(ctx);
         final AuthorizerProviderInput authorizerProviderInput =
                 new AuthorizerProviderInputImpl(ctx.channel(), serverInformation, clientId);
-        final PublishAuthorizerInputImpl input =
-                new PublishAuthorizerInputImpl(willPublish, ctx.channel(), clientId);
+        final PublishAuthorizerInputImpl input = new PublishAuthorizerInputImpl(willPublish, ctx.channel(), clientId);
         final PublishAuthorizerOutputImpl output = new PublishAuthorizerOutputImpl(asyncer);
         final SettableFuture<PublishAuthorizerOutputImpl> publishProcessedFuture = executePublishAuthorizer(clientId,
                 providerMap,
