@@ -848,10 +848,10 @@ public abstract class AbstractMqttDecoder<T extends Message> extends MqttDecoder
      * <p>
      * A limit of {@code 0} or less means unlimited.
      *
-     * @param clientConnectionContext the connection of the mqtt client
-     * @param decodedFilters          the topic filters already decoded from this packet
-     * @param messageType             SUBSCRIBE or UNSUBSCRIBE
-     * @return {@code true} if the client was disconnected
+     * @param  clientConnectionContext the connection of the mqtt client
+     * @param  decodedFilters          the topic filters already decoded from this packet
+     * @param  messageType             SUBSCRIBE or UNSUBSCRIBE
+     * @return                         {@code true} if the client was disconnected
      */
     protected boolean topicFilterLimitExceeded(
             final @NotNull ClientConnectionContext clientConnectionContext,

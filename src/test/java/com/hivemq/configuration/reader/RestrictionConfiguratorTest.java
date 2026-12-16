@@ -81,8 +81,7 @@ public class RestrictionConfiguratorTest extends AbstractConfigurationTest {
     @Test
     public void test_max_topic_filters_per_packet() throws Exception {
         final String contents = "<hivemq><restrictions>" +
-                "<max-topic-filters-per-packet>50</max-topic-filters-per-packet>" +
-                "</restrictions></hivemq>";
+                "<max-topic-filters-per-packet>50</max-topic-filters-per-packet>" + "</restrictions></hivemq>";
         Files.write(contents.getBytes(UTF_8), xmlFile);
         reader.applyConfig();
         assertEquals(50, restrictionsConfigurationService.maxTopicFiltersPerPacket());
@@ -98,8 +97,7 @@ public class RestrictionConfiguratorTest extends AbstractConfigurationTest {
     @Test
     public void test_max_topic_filters_per_packet_zero_is_unlimited() throws Exception {
         final String contents = "<hivemq><restrictions>" +
-                "<max-topic-filters-per-packet>0</max-topic-filters-per-packet>" +
-                "</restrictions></hivemq>";
+                "<max-topic-filters-per-packet>0</max-topic-filters-per-packet>" + "</restrictions></hivemq>";
         Files.write(contents.getBytes(UTF_8), xmlFile);
         reader.applyConfig();
         assertEquals(UNLIMITED_TOPIC_FILTERS_PER_PACKET, restrictionsConfigurationService.maxTopicFiltersPerPacket());
@@ -108,8 +106,7 @@ public class RestrictionConfiguratorTest extends AbstractConfigurationTest {
     @Test
     public void test_max_topic_filters_per_packet_minus_one_is_unlimited() throws Exception {
         final String contents = "<hivemq><restrictions>" +
-                "<max-topic-filters-per-packet>-1</max-topic-filters-per-packet>" +
-                "</restrictions></hivemq>";
+                "<max-topic-filters-per-packet>-1</max-topic-filters-per-packet>" + "</restrictions></hivemq>";
         Files.write(contents.getBytes(UTF_8), xmlFile);
         reader.applyConfig();
         assertEquals(UNLIMITED_TOPIC_FILTERS_PER_PACKET, restrictionsConfigurationService.maxTopicFiltersPerPacket());
@@ -118,8 +115,7 @@ public class RestrictionConfiguratorTest extends AbstractConfigurationTest {
     @Test
     public void test_max_topic_filters_per_packet_below_minus_one_uses_default() throws Exception {
         final String contents = "<hivemq><restrictions>" +
-                "<max-topic-filters-per-packet>-2</max-topic-filters-per-packet>" +
-                "</restrictions></hivemq>";
+                "<max-topic-filters-per-packet>-2</max-topic-filters-per-packet>" + "</restrictions></hivemq>";
         Files.write(contents.getBytes(UTF_8), xmlFile);
         reader.applyConfig();
         assertEquals(MAX_TOPIC_FILTERS_PER_PACKET_DEFAULT, restrictionsConfigurationService.maxTopicFiltersPerPacket());
