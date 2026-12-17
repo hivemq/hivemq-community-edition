@@ -49,7 +49,7 @@ if %errorlevel% == 0 (
 
 java -version >nul 2>&1
 if errorlevel 1 (
-    echo ERROR! You do not have the Java Runtime Environment installed, please install Java JRE from https://adoptium.net/?variant=openjdk11 and try again.
+    echo ERROR! You do not have the Java Runtime Environment installed, please install Java JRE from https://adoptium.net/temurin/releases and try again.
     goto EXIT
 )
 
@@ -57,8 +57,8 @@ for /f tokens^=2-2^ delims^=^" %%j in ('java -version 2^>^&1') do set "JAVA_VERS
 
 for /f "tokens=1 delims=. " %%a in ("%JAVA_VERSION%") do set "JAVA_MAJOR_VERSION=%%a"
 
-if %JAVA_MAJOR_VERSION% LSS 11 (
-    echo ERROR! HiveMQ requires at least Java version 11.
+if %JAVA_MAJOR_VERSION% LSS 21 (
+    echo ERROR! HiveMQ requires at least Java version 21.
     goto EXIT
 )
 

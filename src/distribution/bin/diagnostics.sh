@@ -29,14 +29,14 @@ echo '                 DIAGNOSTIC MODE'
 echo ''
 
 if ! hash java 2>/dev/null; then
-    echo 'ERROR! You do not have the Java Runtime Environment installed, please install Java JRE from https://adoptium.net/?variant=openjdk11 and try again.' >&2
+    echo 'ERROR! You do not have the Java Runtime Environment installed, please install Java JRE from https://adoptium.net/temurin/releases and try again.' >&2
     exit 1
 fi
 
 JAVA_VERSION=$(java -version 2>&1 | awk -F '"' '/version/ {print $2}' | sed 's/\..*//')
 
-if [ "$JAVA_VERSION" -lt 11 ]; then
-    echo 'ERROR! HiveMQ requires at least Java version 11.' >&2
+if [ "$JAVA_VERSION" -lt 21 ]; then
+    echo 'ERROR! HiveMQ requires at least Java version 21.' >&2
     exit 1
 fi
 

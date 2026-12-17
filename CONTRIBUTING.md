@@ -10,7 +10,7 @@ For information on how the HiveMQ Community is organized and how contributions w
 
 We recommend that you use the [IntelliJ](https://www.jetbrains.com/idea/download/) IDE for all development on HiveMQ CE.
 It will automate your process as much as possible.
-Java version 11 is required to build and run HiveMQ CE (for example [Azul Zulu JDK](https://www.azul.com/downloads/)).
+Java version 21 is required to build and run HiveMQ CE (for example [Azul Zulu JDK](https://www.azul.com/downloads/)).
 You can check your installed Java version by entering `java -version` on the command line.
 
 First you need to [fork](https://help.github.com/en/articles/fork-a-repo) the HiveMQ Community Edition [repository](https://github.com/hivemq/hivemq-community-edition).
@@ -23,7 +23,7 @@ git clone https://github.com/<your user name>/hivemq-community-edition.git
 
 *Open* the HiveMQ CE project folder in IntelliJ.
 Choose to sync the gradle project, if so prompted by the IDE.
-After setting the gradle and project SDK (Java 11), you are good to go.
+After setting the gradle and project SDK (Java 21), you are good to go.
 
 ### Checking out the HiveMQ Extension SDK
 

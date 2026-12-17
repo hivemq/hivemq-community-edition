@@ -33,8 +33,8 @@ fi
 
 JAVA_VERSION=$(java -version 2>&1 | awk -F '"' '/version/ {print $2}' | sed 's/\..*//')
 
-if [ "$JAVA_VERSION" -lt 11 ]; then
-    echo 'ERROR! HiveMQ requires at least Java version 11.' >&2
+if [ "$JAVA_VERSION" -lt 21 ]; then
+    echo 'ERROR! HiveMQ requires at least Java version 21.' >&2
     exit 1
 fi
 
