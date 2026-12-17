@@ -42,7 +42,7 @@
             <max-keep-alive>65535</max-keep-alive>
         </keep-alive>
         <packets>
-            <max-packet-size>268435460</max-packet-size> <!-- 256 MB -->
+            <max-packet-size>10485760</max-packet-size> <!-- 10 MB -->
         </packets>
         <receive-maximum>
             <server-receive-maximum>10</server-receive-maximum>
