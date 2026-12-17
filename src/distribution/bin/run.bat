@@ -55,8 +55,8 @@ for /f tokens^=2-2^ delims^=^" %%j in ('java -version 2^>^&1') do set "JAVA_VERS
 
 for /f "tokens=1 delims=. " %%a in ("%JAVA_VERSION%") do set "JAVA_MAJOR_VERSION=%%a"
 
-if %JAVA_MAJOR_VERSION% LSS 11 (
-    echo ERROR! HiveMQ requires at least Java version 11.
+if %JAVA_MAJOR_VERSION% LSS 21 (
+    echo ERROR! HiveMQ requires at least Java version 21.
     goto EXIT
 )
 
