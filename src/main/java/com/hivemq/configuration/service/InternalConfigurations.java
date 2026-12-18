@@ -364,6 +364,7 @@ public class InternalConfigurations {
     public static final boolean MQTT_CONNECTION_AUTH_CLEAR_PASSWORD = true;
     public static final long DISCONNECT_KEEP_ALIVE_BATCH = 100;
     public static final int EVENT_LOOP_GROUP_SHUTDOWN_TIMEOUT_SEC = 60;
+    public static final AtomicInteger EVENT_LOOP_GROUP_SHUTDOWN_QUIET_PERIOD_MSEC = new AtomicInteger(2000);
     public static final int CONNECTION_PERSISTENCE_SHUTDOWN_TIMEOUT_SEC = 180;
     public static final boolean DROP_MESSAGES_QOS_0_ENABLED = true;
     public static final int WILL_DELAY_CHECK_INTERVAL_SEC = 1;

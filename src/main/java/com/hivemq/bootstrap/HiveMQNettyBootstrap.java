@@ -79,10 +79,12 @@ public class HiveMQNettyBootstrap {
     public @NotNull ListenableFuture<List<ListenerStartupInformation>> bootstrapServer() {
         // Adding shutdown hook for graceful shutdown
         final int shutdownTimeout = InternalConfigurations.EVENT_LOOP_GROUP_SHUTDOWN_TIMEOUT_SEC;
+        final int shutdownQuietPeriodMs = InternalConfigurations.EVENT_LOOP_GROUP_SHUTDOWN_QUIET_PERIOD_MSEC.get();
         final int channelsShutdownTimeout = InternalConfigurations.CONNECTION_PERSISTENCE_SHUTDOWN_TIMEOUT_SEC;
         shutdownHooks.add(new NettyShutdownHook(nettyConfiguration.getChildEventLoopGroup(),
                 nettyConfiguration.getParentEventLoopGroup(),
                 shutdownTimeout,
+                shutdownQuietPeriodMs,
                 channelsShutdownTimeout,
                 connectionPersistence));
         final List<BindInformation> futures = new ArrayList<>();
