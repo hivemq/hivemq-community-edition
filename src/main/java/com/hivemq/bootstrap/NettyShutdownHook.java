@@ -33,17 +33,20 @@ public class NettyShutdownHook implements HiveMQShutdownHook {
     private final @NotNull EventLoopGroup workerGroup;
     private final @NotNull EventLoopGroup bossGroup;
     private final int eventLoopsShutdownTimeout;
+    private final int eventLoopsShutdownQuietPeriodMs;
     private final int connectionPersistenceShutdownTimeout;
     private final @NotNull ConnectionPersistence connectionPersistence;
     public NettyShutdownHook(
             final @NotNull EventLoopGroup workerGroup,
             final @NotNull EventLoopGroup bossGroup,
             final int eventLoopsShutdownTimeout,
+            final int eventLoopsShutdownQuietPeriodMs,
             final int connectionPersistenceShutdownTimeout,
             final @NotNull ConnectionPersistence connectionPersistence) {
         this.workerGroup = workerGroup;
         this.bossGroup = bossGroup;
         this.eventLoopsShutdownTimeout = eventLoopsShutdownTimeout;
+        this.eventLoopsShutdownQuietPeriodMs = eventLoopsShutdownQuietPeriodMs;
         this.connectionPersistenceShutdownTimeout = connectionPersistenceShutdownTimeout;
         this.connectionPersistence = connectionPersistence;
     }
@@ -78,11 +81,13 @@ public class NettyShutdownHook implements HiveMQShutdownHook {
             connectionPersistence.interruptShutdown();
         }
         log.debug("Shutting down worker and boss threads");
-        final Future<?> workerFinished = workerGroup.shutdownGracefully(2, eventLoopsShutdownTimeout, TimeUnit.SECONDS); // TimeUnit
-                                                                                                                         // effects
-                                                                                                                         // both
-                                                                                                                         // parameters!
-        final Future<?> bossFinished = bossGroup.shutdownGracefully(2, eventLoopsShutdownTimeout, TimeUnit.SECONDS);
+        final long eventLoopsShutdownTimeoutMs = TimeUnit.SECONDS.toMillis(eventLoopsShutdownTimeout);
+        final Future<?> workerFinished = workerGroup.shutdownGracefully(eventLoopsShutdownQuietPeriodMs,
+                eventLoopsShutdownTimeoutMs,
+                TimeUnit.MILLISECONDS);
+        final Future<?> bossFinished = bossGroup.shutdownGracefully(eventLoopsShutdownQuietPeriodMs,
+                eventLoopsShutdownTimeoutMs,
+                TimeUnit.MILLISECONDS);
         log.trace("Waiting for Worker threads to finish");
         workerFinished.syncUninterruptibly();
         log.trace("Waiting for Boss threads to finish");
