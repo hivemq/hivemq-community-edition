@@ -16,8 +16,10 @@
 package com.hivemq.persistence.ioc.provider.local;
 
 import com.hivemq.bootstrap.ioc.lazysingleton.LazySingleton;
+import com.hivemq.configuration.service.PersistenceConfigurationService;
 import com.hivemq.persistence.local.IncomingMessageFlowInMemoryLocalPersistence;
 import com.hivemq.persistence.local.IncomingMessageFlowLocalPersistence;
+import com.hivemq.persistence.local.xodus.IncomingMessageFlowXodusLocalPersistence;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -34,15 +36,25 @@ public class IncomingMessageFlowPersistenceLocalProvider implements Provider<Inc
 
     private static final Logger log = LoggerFactory.getLogger(IncomingMessageFlowPersistenceLocalProvider.class);
     private final Provider<IncomingMessageFlowInMemoryLocalPersistence> memoryLocalPersistenceProvider;
+    private final Provider<IncomingMessageFlowXodusLocalPersistence> fileLocalPersistenceProvider;
+    private final PersistenceConfigurationService persistenceConfigurationService;
     @Inject
     IncomingMessageFlowPersistenceLocalProvider(
-            final Provider<IncomingMessageFlowInMemoryLocalPersistence> memoryLocalPersistenceProvider) {
+            final Provider<IncomingMessageFlowInMemoryLocalPersistence> memoryLocalPersistenceProvider,
+            final Provider<IncomingMessageFlowXodusLocalPersistence> fileLocalPersistenceProvider,
+            final PersistenceConfigurationService persistenceConfigurationService) {
         this.memoryLocalPersistenceProvider = memoryLocalPersistenceProvider;
+        this.fileLocalPersistenceProvider = fileLocalPersistenceProvider;
+        this.persistenceConfigurationService = persistenceConfigurationService;
     }
 
     @Override
     public IncomingMessageFlowLocalPersistence get() {
-        log.trace("Using memory based Xodus Incoming Message Flow store");
+        if (persistenceConfigurationService.getMode() == PersistenceConfigurationService.PersistenceMode.FILE) {
+            log.trace("Using file based Incoming Message Flow store");
+            return fileLocalPersistenceProvider.get();
+        }
+        log.trace("Using memory based Incoming Message Flow store");
         return memoryLocalPersistenceProvider.get();
     }
 }

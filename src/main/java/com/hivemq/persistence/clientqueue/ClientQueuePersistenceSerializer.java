@@ -132,17 +132,21 @@ public class ClientQueuePersistenceSerializer {
     }
     // ********** Value **********
 
-    @NotNull ByteIterable serializePublishWithoutPacketId(final @NotNull PUBLISH publish, final boolean retained) {
+    public @NotNull ByteIterable serializePublishWithoutPacketId(
+            final @NotNull PUBLISH publish,
+            final boolean retained) {
         return XodusUtils.bytesToByteIterable(createPublishBytes(publish, retained));
     }
 
-    @NotNull ByteIterable serializeAndSetPacketId(final @NotNull ByteIterable serializedValue, final int packetId) {
+    public @NotNull ByteIterable serializeAndSetPacketId(
+            final @NotNull ByteIterable serializedValue,
+            final int packetId) {
         final byte[] bytes = XodusUtils.byteIterableToBytes(serializedValue);
         Bytes.copyUnsignedShortToByteArray(packetId, bytes, 0);
         return XodusUtils.bytesToByteIterable(bytes);
     }
 
-    @NotNull ByteIterable serializePubRel(final @NotNull PUBREL pubrel, final boolean retained) {
+    public @NotNull ByteIterable serializePubRel(final @NotNull PUBREL pubrel, final boolean retained) {
         return XodusUtils.bytesToByteIterable(createPubrelBytes(pubrel.getPacketIdentifier(),
                 retained,
                 pubrel.getMessageExpiryInterval(),
@@ -153,7 +157,7 @@ public class ClientQueuePersistenceSerializer {
         return Bytes.readUnsignedShort(serializedValue.getBytesUnsafe(), 0);
     }
 
-    @NotNull MessageWithID deserializeValue(final @NotNull ByteIterable serializedValue) {
+    public @NotNull MessageWithID deserializeValue(final @NotNull ByteIterable serializedValue) {
         final byte[] bytes = serializedValue.getBytesUnsafe();
         if ((bytes[Short.BYTES] & PUBREL_BIT) == PUBREL_BIT) {
             final int packetId = Bytes.readUnsignedShort(bytes, 0);
