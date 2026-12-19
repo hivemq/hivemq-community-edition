@@ -2,4 +2,4 @@
 [[oci]]
 name = "eclipse-temurin"
 image = "public.ecr.aws/hivemq/library/eclipse-temurin"
-reference = "21-jre-noble@sha256:1eb6610ff00a2fbf4f82374727dd7892101cc93d4c5b7a41bbaa9a5cef7e6065"
+reference = "21-jre-noble@sha256:34d345c8964063fd60b3ed32b6c94650f4e82d7832c90a659bd63ab476b0cae0"
