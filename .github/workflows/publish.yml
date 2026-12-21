@@ -11,11 +11,63 @@ jobs:
     permissions:
       # githubRelease uploads the zip to the release with GITHUB_TOKEN.
       contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
+      # before anything is published, as Docker Hub tags are immutable: the key, the tools and the license of the
+      # image SBOM job
+      - name: Check what the image SBOM job needs
+        uses: hivemq/hivemq-image-sbom-action@8f06c7213e67d1a8ea56247d15ffb3d85128239f # v1.0.0
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY_DOCKER_HUB }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD_DOCKER_HUB }}
+        with:
+          command: check
+          # the license values of image-sbom.yml
+          license: Apache-2.0
+          license-url: https://www.apache.org/licenses/LICENSE-2.0
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+
+      # before anything is published: a release whose tag is not the YYYY.N version in gradle.properties publishes
+      # nothing
+      - name: Check the release version
+        id: version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version=$(sed -n 's/^version=\(.*\)$/\1/p' gradle.properties)
+          if [[ ! "$version" =~ ^[0-9]{4}\.[0-9]+$ || "$TAG" != "$version" ]]; then
+            echo "::error::the release tag ${TAG} must be the YYYY.N version in gradle.properties, '${version}'"
+            exit 1
+          fi
+          echo "VERSION=${version}" >> "$GITHUB_ENV"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      # before anything is published: on a rerun the version tag exists, and the push would still move latest
+      # to a rebuilt image without SBOM
+      - name: Check that the version is not on Docker Hub yet
+        run: |
+          if output=$(docker buildx imagetools inspect "hivemq/hivemq-ce:${VERSION}" 2>&1); then
+            echo "::error::hivemq/hivemq-ce:${VERSION} is on Docker Hub already, so nothing was published; complete its SBOMs with the workflow Image SBOM on Docker Hub (image-sbom.yml) for ${VERSION}, check that latest points to ${VERSION}, and attach hivemq-ce-${VERSION}.zip with ./gradlew githubRelease if the release lacks it"
+            exit 1
+          # only the answer for a missing tag lets the publication go ahead
+          elif ! grep -qxF "ERROR: docker.io/hivemq/hivemq-ce:${VERSION}: not found" <<<"$output"; then
+            echo "::error::cannot tell whether hivemq/hivemq-ce:${VERSION} is on Docker Hub, so nothing was published; rerun the job: ${output}"
+            exit 1
+          fi
+
+      # before anything is published: the Docker Hub credentials of the push and the image SBOM job authenticate
+      - name: Check the Docker Hub login
+        env:
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKER_TOKEN: ${{ secrets.DOCKER_TOKEN }}
+        run: |
+          printf '%s' "$DOCKER_TOKEN" | docker login --username "$DOCKER_USERNAME" --password-stdin
+          docker logout
 
       - name: Setup Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
@@ -49,3 +101,34 @@ jobs:
         run: ./gradlew githubRelease
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # githubRelease only prints a failed upload, so check that the zip is on the release, fully uploaded
+      - name: Check the zip on the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          names=$(gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json assets \
+            --jq '.assets[] | select(.state == "uploaded") | .name')
+          if ! grep -qxF "hivemq-ce-${VERSION}.zip" <<<"$names"; then
+            echo "::error::the release ${VERSION} has no uploaded hivemq-ce-${VERSION}.zip, and the Image SBOM job does not run after a failed publish job; delete a broken asset with gh release delete-asset ${VERSION} hivemq-ce-${VERSION}.zip, attach the zip from the tag ${VERSION} with GITHUB_TOKEN set and ./gradlew githubRelease, then run image-sbom.yml for ${VERSION}"
+            exit 1
+          fi
+
+  # a failed SBOM job: "Re-run failed jobs", or after a fix, image-sbom.yml by hand from master;
+  # a publish job that failed between Maven Central and the push: a rerun stops at Maven Central, so push the image
+  # and attach the zip by hand from the tag, then run image-sbom.yml; one that failed after the push: attach the zip
+  # if the release has no uploaded one (delete a broken one first with gh release delete-asset), run image-sbom.yml
+  # by hand, and check that latest moved
+  image-sbom:
+    name: Image SBOM
+    needs: publish
+    permissions:
+      contents: write
+    uses: ./.github/workflows/image-sbom.yml
+    with:
+      version: ${{ needs.publish.outputs.version }}
+    secrets:
+      COSIGN_PRIVATE_KEY_DOCKER_HUB: ${{ secrets.COSIGN_PRIVATE_KEY_DOCKER_HUB }}
+      COSIGN_PASSWORD_DOCKER_HUB: ${{ secrets.COSIGN_PASSWORD_DOCKER_HUB }}
+      DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+      DOCKER_TOKEN: ${{ secrets.DOCKER_TOKEN }}
