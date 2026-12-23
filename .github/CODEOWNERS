@@ -1,0 +1,11 @@
+# CODEOWNERS of hivemq-community-edition
+#
+# The last line that matches a file decides its owners; the approval of any one of them is enough.
+#
+# Owners:
+#   @hivemq/hivemq-team-broker-core     Broker Core, owner of this repository
+
+*                       @hivemq/hivemq-team-broker-core
+
+# This file
+/.github/CODEOWNERS     @hivemq/hivemq-team-broker-core
