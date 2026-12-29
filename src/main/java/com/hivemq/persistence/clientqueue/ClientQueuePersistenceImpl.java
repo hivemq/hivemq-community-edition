@@ -95,13 +95,12 @@ public class ClientQueuePersistenceImpl extends AbstractPersistence implements C
                     mqttConfigurationService.getQueuedMessagesStrategy(),
                     retained,
                     bucketIndex);
-            final int queueSize = localPersistence.size(queueId, shared, bucketIndex);
-            if (queueSize == 1) {
-                if (shared) {
-                    sharedPublishAvailable(queueId);
-                } else {
-                    publishAvailable(queueId);
-                }
+            if (shared) {
+                // A shared queue is not empty while messages are in-flight to one subscriber, so the other
+                // subscribers of the group must be notified on every new message, or they never poll again.
+                sharedPublishAvailable(queueId);
+            } else if (localPersistence.size(queueId, false, bucketIndex) == 1) {
+                publishAvailable(queueId);
             }
             return null;
         });
@@ -129,12 +128,11 @@ public class ClientQueuePersistenceImpl extends AbstractPersistence implements C
                     mqttConfigurationService.getQueuedMessagesStrategy(),
                     retained,
                     bucketIndex);
-            if (queueWasEmpty) {
-                if (shared) {
-                    sharedPublishAvailable(queueId);
-                } else {
-                    publishAvailable(queueId);
-                }
+            if (shared) {
+                // See the single publish add: subscribers of a shared queue are always notified.
+                sharedPublishAvailable(queueId);
+            } else if (queueWasEmpty) {
+                publishAvailable(queueId);
             }
             return null;
         });

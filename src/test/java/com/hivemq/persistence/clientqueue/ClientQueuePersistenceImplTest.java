@@ -228,7 +228,27 @@ public class ClientQueuePersistenceImplTest {
     }
 
     @Test(timeout = 5000)
-    public void test_remove_all_qos0() throws ExecutionException, InterruptedException {
+    public void test_add_shared_whenQueueNotEmpty_thenSubscribersAreNotified()
+            throws ExecutionException, InterruptedException {
+        // The queue still holds messages that are in-flight to another subscriber of the group.
+        when(localPersistence.size(eq("group/topic"), eq(true), anyInt())).thenReturn(5);
+        clientQueuePersistence.add("group/topic", true, createPublish(1, QoS.AT_LEAST_ONCE, "topic"), false, 1000L)
+                .get();
+        verify(publishPollService).pollSharedPublishes("group/topic");
+    }
+
+    @Test(timeout = 5000)
+    public void test_batched_add_shared_whenQueueNotEmpty_thenSubscribersAreNotified()
+            throws ExecutionException, InterruptedException {
+        when(localPersistence.size(eq("group/topic"), eq(true), anyInt())).thenReturn(5);
+        final ImmutableList<PUBLISH> publishes = ImmutableList.of(createPublish(1, QoS.AT_LEAST_ONCE, "topic"),
+                createPublish(2, QoS.AT_LEAST_ONCE, "topic"));
+        clientQueuePersistence.add("group/topic", true, publishes, false, 1000L).get();
+        verify(publishPollService).pollSharedPublishes("group/topic");
+    }
+
+    @Test(timeout = 5000)
+    public void test_remove_all_qos0()throws ExecutionException, InterruptedException {
         clientQueuePersistence.removeAllQos0Messages("client", false).get();
         verify(localPersistence).removeAllQos0Messages(eq("client"), eq(false), anyInt());
     }
