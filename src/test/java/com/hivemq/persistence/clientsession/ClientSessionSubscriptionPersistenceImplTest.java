@@ -16,6 +16,7 @@
 package com.hivemq.persistence.clientsession;
 
 import com.google.common.collect.ImmutableSet;
+import com.google.common.util.concurrent.SettableFuture;
 import com.hivemq.bootstrap.ClientConnection;
 import com.hivemq.bootstrap.ClientConnectionContext;
 import com.hivemq.extension.sdk.api.annotations.NotNull;
@@ -26,6 +27,7 @@ import com.hivemq.mqtt.message.mqtt5.Mqtt5RetainHandling;
 import com.hivemq.mqtt.message.subscribe.Topic;
 import com.hivemq.mqtt.services.PublishPollService;
 import com.hivemq.mqtt.topic.tree.LocalTopicTree;
+import com.hivemq.persistence.ProducerQueues;
 import com.hivemq.persistence.SingleWriterService;
 import com.hivemq.persistence.clientsession.callback.SubscriptionResult;
 import com.hivemq.persistence.connection.ConnectionPersistence;
@@ -36,13 +38,16 @@ import io.netty.channel.embedded.EmbeddedChannel;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.ArgumentCaptor;
 import util.DummyClientConnection;
 import util.TestSingleWriterFactory;
 
 import java.util.concurrent.ExecutionException;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyByte;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -50,10 +55,13 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.anyBoolean;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @SuppressWarnings("NullabilityAnnotations")
@@ -116,6 +124,63 @@ public class ClientSessionSubscriptionPersistenceImplTest {
         persistence.addSubscriptions("client", ImmutableSet.of(topic1, topic2)).get();
         verify(topicTree, times(2)).addTopic(eq("client"), any(Topic.class), anyByte(), anyString());
         verify(localPersistence).addSubscriptions(eq("client"), any(ImmutableSet.class), anyLong(), anyInt());
+    }
+
+    @Test
+    public void test_add_subscriptions_shared_polls_only_after_subscriptions_are_persisted() throws Exception {
+        // A single writer that hands the submitted task to the test instead of running it.
+        final ProducerQueues deferredQueue = mock();
+        final SingleWriterService deferredSingleWriter = mock();
+        when(deferredSingleWriter.getSubscriptionQueue()).thenReturn(deferredQueue);
+        when(deferredQueue.submit(eq("client"), any())).thenReturn(SettableFuture.create());
+        final ClientSessionSubscriptionPersistenceImpl deferredPersistence =
+                new ClientSessionSubscriptionPersistenceImpl(localPersistence,
+                        topicTree,
+                        sharedSubscriptionService,
+                        deferredSingleWriter,
+                        connectionPersistence,
+                        clientSessionLocalPersistence,
+                        publishPollService,
+                        new Chunker(),
+                        mock(MqttServerDisconnector.class));
+        final EmbeddedChannel channel = new EmbeddedChannel();
+        final ClientConnection clientConnection = new DummyClientConnection(channel, null);
+        clientConnection.setNoSharedSubscription(true);
+        when(connectionPersistence.get("client")).thenReturn(clientConnection);
+        when(clientSessionLocalPersistence.getSession("client")).thenReturn(new ClientSession(true, 360));
+        final ImmutableSet<Topic> topics = ImmutableSet.of(new Topic("$share/name/topic1", QoS.AT_LEAST_ONCE),
+                new Topic("$share/name/topic2", QoS.AT_LEAST_ONCE));
+
+        deferredPersistence.addSubscriptions("client", topics);
+
+        final ArgumentCaptor<SingleWriterService.Task<Object>> taskCaptor = ArgumentCaptor.captor();
+        verify(deferredQueue).submit(eq("client"), taskCaptor.capture());
+        verifyNoInteractions(localPersistence, publishPollService, sharedSubscriptionService);
+        assertTrue(clientConnection.getNoSharedSubscription());
+        // Also inside the task nothing may happen before the subscriptions are written.
+        doAnswer(invocation -> {
+            verifyNoInteractions(publishPollService, sharedSubscriptionService);
+            assertTrue(clientConnection.getNoSharedSubscription());
+            return null;
+        }).when(localPersistence).addSubscriptions(eq("client"), eq(topics), anyLong(), eq(0));
+        // Publishes that finish during the poll trigger another poll, which must already see the new subscriptions.
+        doAnswer(invocation -> {
+            assertFalse(clientConnection.getNoSharedSubscription());
+            verify(sharedSubscriptionService, atLeastOnce()).invalidateSharedSubscriptionCache("client");
+            verify(sharedSubscriptionService).invalidateSharedSubscriberCache(invocation.getArgument(1));
+            return null;
+        }).when(publishPollService).pollSharedPublishesForClient(any(), any(), anyInt(), anyBoolean(), any(), any());
+
+        taskCaptor.getValue().doTask(0);
+
+        verify(localPersistence).addSubscriptions(eq("client"), eq(topics), anyLong(), eq(0));
+        verify(publishPollService, times(2))
+                .pollSharedPublishesForClient(eq("client"), anyString(), eq(1), eq(false), any(), eq(channel));
+        verify(sharedSubscriptionService, times(2)).invalidateSharedSubscriptionCache("client");
+        verify(sharedSubscriptionService).invalidateSharedSubscriberCache("name/topic1");
+        verify(sharedSubscriptionService).invalidateSharedSubscriberCache("name/topic2");
+        assertFalse(clientConnection.getNoSharedSubscription());
+        channel.close();
     }
 
     @Test

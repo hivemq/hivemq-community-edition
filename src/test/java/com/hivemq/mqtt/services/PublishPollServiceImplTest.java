@@ -19,6 +19,7 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.primitives.ImmutableIntArray;
 import com.google.common.util.concurrent.Futures;
+import com.google.common.util.concurrent.SettableFuture;
 import com.hivemq.bootstrap.ClientConnection;
 import com.hivemq.bootstrap.ClientConnectionContext;
 import com.hivemq.bootstrap.ClientState;
@@ -36,12 +37,15 @@ import com.hivemq.mqtt.message.publish.PUBLISH;
 import com.hivemq.mqtt.message.publish.PublishWithFuture;
 import com.hivemq.mqtt.message.publish.PubrelWithFuture;
 import com.hivemq.mqtt.message.pubrel.PUBREL;
+import com.hivemq.mqtt.message.subscribe.Topic;
 import com.hivemq.mqtt.topic.SubscriberWithQoS;
 import com.hivemq.mqtt.topic.SubscriptionFlag;
+import com.hivemq.persistence.ProducerQueues;
 import com.hivemq.persistence.SingleWriterService;
 import com.hivemq.persistence.clientqueue.ClientQueuePersistence;
 import com.hivemq.persistence.clientsession.ClientSessionSubscriptionPersistence;
 import com.hivemq.persistence.clientsession.SharedSubscriptionService;
+import com.hivemq.persistence.clientsession.Subscription;
 import com.hivemq.persistence.connection.ConnectionPersistence;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;
@@ -60,6 +64,8 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -84,6 +90,7 @@ public class PublishPollServiceImplTest {
     private @NotNull PublishFlushHandler publishFlushHandler;
     private @NotNull PublishPollService publishPollService;
     private @NotNull SingleWriterService singleWriterService;
+    private @NotNull ClientSessionSubscriptionPersistence clientSessionSubscriptionPersistence;
     private @NotNull ClientConnection clientConnection;
     @Before
     public void setUp() throws Exception {
@@ -95,8 +102,7 @@ public class PublishPollServiceImplTest {
         final MessageDroppedService messageDroppedService = mock(MessageDroppedService.class);
         sharedSubscriptionService = mock(SharedSubscriptionService.class);
         publishFlushHandler = mock(PublishFlushHandler.class);
-        final ClientSessionSubscriptionPersistence clientSessionSubscriptionPersistence =
-                mock(ClientSessionSubscriptionPersistence.class);
+        clientSessionSubscriptionPersistence = mock(ClientSessionSubscriptionPersistence.class);
         when(channel.pipeline()).thenReturn(pipeline);
         clientConnection = spy(new DummyClientConnection(channel, publishFlushHandler));
         clientConnection.proposeClientState(ClientState.AUTHENTICATED);
@@ -273,6 +279,68 @@ public class PublishPollServiceImplTest {
         publishPollService.pollSharedPublishesForClient("client", "group/topic", 0, false, null, channel);
         // Poll and remove
         verify(clientQueuePersistence).removeShared("group/topic", publish.getUniqueId());
+    }
+
+    @Test
+    public void test_poll_messages_no_shared_subscriptions_marks_connection_in_single_writer() throws Exception {
+        final SingleWriterService.Task<Object> markTask = pollMessagesWithoutSharedSubscriptions();
+        // Must not be set outside of the single writer, where it could overwrite the reset of a concurrent SUBSCRIBE.
+        assertFalse(clientConnection.getNoSharedSubscription());
+        when(clientSessionSubscriptionPersistence.getSharedSubscriptions("client")).thenReturn(ImmutableSet.of());
+
+        markTask.doTask(0);
+
+        assertTrue(clientConnection.getNoSharedSubscription());
+        verify(clientSessionSubscriptionPersistence, never()).invalidateSharedSubscriptionCacheAndPoll(anyString(),
+                any());
+    }
+
+    @Test
+    public void test_poll_messages_concurrent_shared_subscribe_does_not_mark_connection() throws Exception {
+        final SingleWriterService.Task<Object> markTask = pollMessagesWithoutSharedSubscriptions();
+        // The SUBSCRIBE is persisted after the poll has read the subscriptions, but before the connection is marked.
+        final Topic topic = new Topic("$share/group/topic", QoS.AT_LEAST_ONCE);
+        final Subscription subscription = new Subscription(new Topic("topic", QoS.AT_LEAST_ONCE),
+                SubscriptionFlag.getDefaultFlags(true, false, false),
+                "group");
+        when(clientSessionSubscriptionPersistence.getSharedSubscriptions("client")).thenReturn(ImmutableSet.of(topic));
+        when(sharedSubscriptionService.createSubscription(topic)).thenReturn(subscription);
+
+        markTask.doTask(0);
+
+        assertFalse(clientConnection.getNoSharedSubscription());
+        // The poll that missed the subscription is repeated and the outdated cache entry is dropped.
+        verify(clientSessionSubscriptionPersistence).invalidateSharedSubscriptionCacheAndPoll("client",
+                ImmutableSet.of(subscription));
+    }
+
+    /**
+     * Polls while the client has no shared subscriptions, with a single writer that does not run the submitted task.
+     *
+     * @return the task that was submitted to the single writer.
+     */
+    private @NotNull SingleWriterService.Task<Object> pollMessagesWithoutSharedSubscriptions() throws Exception {
+        final ProducerQueues subscriptionQueue = mock();
+        final SingleWriterService deferredSingleWriter = mock();
+        when(deferredSingleWriter.getSubscriptionQueue()).thenReturn(subscriptionQueue);
+        when(subscriptionQueue.submit(eq("client"), any())).thenReturn(SettableFuture.create());
+        final PublishPollService deferredPollService = new PublishPollServiceImpl(clientQueuePersistence,
+                connectionPersistence,
+                mock(MessageDroppedService.class),
+                sharedSubscriptionService,
+                deferredSingleWriter,
+                clientSessionSubscriptionPersistence);
+        when(freePacketIdRanges.takeNextId()).thenReturn(1);
+        when(clientQueuePersistence.readNew(eq("client"), eq(false), any(ImmutableIntArray.class), anyLong()))
+                .thenReturn(Futures.immediateFuture(ImmutableList.of()));
+        when(sharedSubscriptionService.getSharedSubscriptions(eq("client"), any())).thenReturn(ImmutableSet.of());
+        clientConnection.setInFlightMessagesSent(true);
+
+        deferredPollService.pollMessages("client", channel);
+
+        final ArgumentCaptor<SingleWriterService.Task<Object>> taskCaptor = ArgumentCaptor.captor();
+        verify(subscriptionQueue).submit(eq("client"), taskCaptor.capture());
+        return taskCaptor.getValue();
     }
 
     private @NotNull PUBLISH createPublish() {

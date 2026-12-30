@@ -42,6 +42,7 @@ import com.hivemq.persistence.clientsession.callback.SubscriptionResult;
 import com.hivemq.persistence.connection.ConnectionPersistence;
 import com.hivemq.persistence.local.ClientSessionLocalPersistence;
 import com.hivemq.persistence.local.ClientSessionSubscriptionLocalPersistence;
+import com.hivemq.persistence.util.FutureUtils;
 import com.hivemq.util.ReasonStrings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -307,9 +308,11 @@ public class ClientSessionSubscriptionPersistenceImpl extends AbstractPersistenc
         }
         final ListenableFuture<Void> persistFuture = singleWriter.submit(clientId, (bucketIndex) -> {
             localPersistence.addSubscriptions(clientId, topics, timestamp, bucketIndex);
+            // Must happen after persisting, otherwise a concurrent poll could still miss the new subscriptions.
+            invalidateSharedSubscriptionCacheAndPoll(clientId, sharedSubs.build());
             return null;
         });
-        invalidateSharedSubscriptionCacheAndPoll(clientId, sharedSubs.build());
+        FutureUtils.addExceptionLogger(persistFuture);
         // set future result when local persistence future and topic tree future return;
         return Futures.whenAllComplete(persistFuture)
                 .call(() -> subscriptionResultBuilder.build(), MoreExecutors.directExecutor());
@@ -331,15 +334,17 @@ public class ClientSessionSubscriptionPersistenceImpl extends AbstractPersistenc
             for (final Subscription sharedSub : sharedSubs) {
                 final Topic topic = sharedSub.getTopic();
                 final String sharedSubId = sharedSub.getSharedGroup() + "/" + topic.getTopic();
+                // Must happen before polling. The poll is skipped while messages are in-flight, and the poll triggered
+                // by their completion must not miss the new subscription.
+                sharedSubscriptionService.invalidateSharedSubscriptionCache(clientId);
+                sharedSubscriptionService.invalidateSharedSubscriberCache(sharedSubId);
+                clientConnection.setNoSharedSubscription(false);
                 publishPollService.pollSharedPublishesForClient(clientId,
                         sharedSubId,
                         topic.getQoS().getQosNumber(),
                         topic.isRetainAsPublished(),
                         topic.getSubscriptionIdentifier(),
                         clientConnection.getChannel());
-                sharedSubscriptionService.invalidateSharedSubscriptionCache(clientId);
-                sharedSubscriptionService.invalidateSharedSubscriberCache(sharedSubId);
-                clientConnection.setNoSharedSubscription(false);
                 log.trace("Invalidated cache and polled for shared subscription '{}' and client '{}'",
                         sharedSubId,
                         clientId);
