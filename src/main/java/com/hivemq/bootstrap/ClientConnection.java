@@ -69,7 +69,7 @@ public class ClientConnection implements ClientConnectionContext {
     private @Nullable Long connectReceivedTimestamp;
     private @Nullable Long maxPacketSizeSend;
     private @NotNull String @Nullable [] topicAliasMapping;
-    private boolean noSharedSubscription;
+    private volatile boolean noSharedSubscription;
     private boolean clientIdAssigned;
     private boolean incomingPublishesSkipRest;
     private boolean incomingPublishesDefaultFailedSkipRest;

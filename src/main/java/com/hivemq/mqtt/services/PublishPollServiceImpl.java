@@ -47,6 +47,7 @@ import com.hivemq.persistence.SingleWriterService;
 import com.hivemq.persistence.clientqueue.ClientQueuePersistence;
 import com.hivemq.persistence.clientsession.ClientSessionSubscriptionPersistence;
 import com.hivemq.persistence.clientsession.SharedSubscriptionService;
+import com.hivemq.persistence.clientsession.Subscription;
 import com.hivemq.persistence.connection.ConnectionPersistence;
 import com.hivemq.persistence.util.FutureUtils;
 import com.hivemq.util.Exceptions;
@@ -107,7 +108,7 @@ public class PublishPollServiceImpl implements PublishPollService {
                 final ImmutableSet<Topic> topics = sharedSubscriptionService.getSharedSubscriptions(client,
                         () -> clientSessionSubscriptionPersistence.getSharedSubscriptions(client));
                 if (topics.isEmpty()) {
-                    clientConnection.setNoSharedSubscription(true);
+                    markNoSharedSubscription(client, clientConnection);
                     return;
                 }
                 for (final Topic topic : topics) {
@@ -125,6 +126,35 @@ public class PublishPollServiceImpl implements PublishPollService {
         } else {
             pollInflightMessages(client, channel);
         }
+    }
+
+    /**
+     * Marks the connection as having no shared subscriptions, unless a shared subscription was added concurrently.
+     * <p>
+     * Subscriptions are persisted and the mark is reset in the single writer. Checking the subscriptions again and
+     * setting the mark in the same single writer queue ensures that the reset of a concurrent SUBSCRIBE is not lost.
+     */
+    private void markNoSharedSubscription(
+            final @NotNull String client,
+            final @NotNull ClientConnection clientConnection) {
+        final ListenableFuture<Void> future =
+                singleWriterService.getSubscriptionQueue().submit(client, (bucketIndex) -> {
+                    final ImmutableSet<Topic> topics =
+                            clientSessionSubscriptionPersistence.getSharedSubscriptions(client);
+                    if (topics.isEmpty()) {
+                        clientConnection.setNoSharedSubscription(true);
+                        return null;
+                    }
+                    // The subscriptions read by the poll were outdated and may have been cached.
+                    final ImmutableSet.Builder<Subscription> subscriptions = ImmutableSet.builder();
+                    for (final Topic topic : topics) {
+                        subscriptions.add(sharedSubscriptionService.createSubscription(topic));
+                    }
+                    clientSessionSubscriptionPersistence.invalidateSharedSubscriptionCacheAndPoll(client,
+                            subscriptions.build());
+                    return null;
+                });
+        FutureUtils.addExceptionLogger(future);
     }
 
     @Override
