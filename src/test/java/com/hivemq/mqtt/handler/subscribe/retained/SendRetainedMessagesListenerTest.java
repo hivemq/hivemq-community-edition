@@ -37,6 +37,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
 import util.DummyClientConnection;
+import util.TestMessageUtil;
 
 import java.io.IOException;
 import java.nio.channels.ClosedChannelException;
@@ -303,6 +304,22 @@ public class SendRetainedMessagesListenerTest {
         channel.runPendingTasks();
         final PUBLISH publish = (PUBLISH) channel.outboundMessages().element();
         assertEquals(QoS.AT_MOST_ONCE, publish.getQoS());
+    }
+
+    @Test
+    public void test_retained_message_sent_with_original_timestamp() throws Exception {
+        final long timestamp = System.currentTimeMillis() - 30_000;
+        when(retainedMessagePersistence.get("topic")).thenReturn(
+                Futures.immediateFuture(new RetainedMessage(TestMessageUtil.createMqtt3Publish(timestamp), 120)));
+        final List<SubscriptionResult> subscriptions =
+                newArrayList(subResult(new Topic("topic", QoS.AT_MOST_ONCE), false));
+        final SendRetainedMessagesListener listener = createListener(subscriptions, ignoredTopics);
+        final EmbeddedChannel channel = new EmbeddedChannel();
+        channel.attr(ClientConnectionContext.CHANNEL_ATTRIBUTE_NAME).set(new DummyClientConnection(channel, null));
+        listener.operationComplete(channel.newSucceededFuture());
+        channel.runPendingTasks();
+        final PUBLISH publish = (PUBLISH) channel.outboundMessages().element();
+        assertEquals(timestamp, publish.getTimestamp()); // decrements the expiry interval
     }
 
     @Test

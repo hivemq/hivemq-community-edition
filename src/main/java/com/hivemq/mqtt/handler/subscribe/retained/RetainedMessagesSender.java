@@ -155,7 +155,7 @@ public class RetainedMessagesSender {
                     subscriptionIdentifiers = ImmutableIntArray.of();
                 }
                 final PUBLISHFactory.Mqtt5Builder publishBuilder =
-                        new PUBLISHFactory.Mqtt5Builder().withTimestamp(System.currentTimeMillis())
+                        new PUBLISHFactory.Mqtt5Builder().withTimestamp(retainedMessage.getTimestamp())
                                 .withHivemqId(hivemqId.get())
                                 .withPayload(retainedMessage.getMessage())
                                 .withPublishId(retainedMessage.getPublishId())
